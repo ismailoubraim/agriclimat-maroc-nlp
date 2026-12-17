@@ -7,5 +7,12 @@ trafilatura>=1.12     # extraction du texte principal d'une page HTML
 PyYAML>=6.0           # lecture de config/sources.yaml
 tqdm>=4.66            # barres de progression
 
-# Les dépendances des modules suivants (spaCy, scikit-learn, transformers,
+# --- Module 1 : prétraitement ---
+langdetect>=1.0.9     # détection de la langue
+spacy>=3.8,<3.9       # tokenisation, lemmatisation
+# Modèle français de spaCy (version liée à celle de spaCy). Équivalent de :
+#   python -m spacy download fr_core_news_sm
+fr_core_news_sm @ https://github.com/explosion/spacy-models/releases/download/fr_core_news_sm-3.8.0/fr_core_news_sm-3.8.0-py3-none-any.whl
+
+# Les dépendances des modules suivants (scikit-learn, transformers,
 # streamlit...) seront ajoutées au fur et à mesure.

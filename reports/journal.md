@@ -144,6 +144,41 @@ accompagné d'un rapport rédigé à la fin à partir de ce journal.
 - **Pourquoi** : enrichir les exemples positifs du module 2. Environ 59 % des
   résultats Google News viennent de nos propres sources.
 
+### D13. Choix de mise en œuvre du module 1
+- **Champs ajoutés au même document** : `texte_propre`, `texte_normalise`,
+  `langue`, `exclusion`, `reprises`, `pretraitement` (version et date). Les
+  statuts possibles sont `pretraite` et `ecarte`. Les articles en
+  `echec_extraction` ne sont pas traités.
+- **Nettoyage par lignes entières**, avec des règles génériques et des règles
+  propres à chaque média (`REGLES_SOURCES`). On ne réécrit jamais une
+  phrase :
+  - Médias24 : le texte est coupé à « à lire aussi », car le bloc va toujours
+    jusqu'à la fin du texte ;
+  - TelQuel : ses intertitres fixes sont retirés, car ils trahiraient la
+    source pour TF-IDF.
+- **Version des règles** : `VERSION` dans `scripts/pretraiter.py`. Un article
+  traité avec une version plus ancienne est retraité automatiquement.
+- **Doublons incrémentaux** : chaque nouvel article est comparé aux articles
+  déjà gardés dans la fenêtre de ±3 jours. Si un article plus ancien arrive
+  après (cas des archives ciblées), c'est lui qui devient l'original : les
+  reprises lui sont transférées.
+- **Mots vides filtrés sur la forme et sur le lemme** : « était » n'est pas
+  dans la liste de spaCy, mais son lemme « être » l'est.
+- **Pas de suppression des nombres** : ils deviennent `NUM` dans la version
+  normalisée et restent intacts dans `texte_propre`.
+
+### D14. Articles tronqués par un paywall : gardés et marqués
+- Un article dont le texte s'arrête sur une mention d'abonnement (« Je
+  m'abonne » chez Médias24) est **gardé** s'il dépasse 150 caractères, car
+  son début (le chapeau) est du vrai contenu. Il reçoit `tronque: true`.
+- Le champ `tronque` (vrai ou faux) est rempli pour tous les articles
+  traités. La détection porte sur le texte brut et s'applique aux futurs
+  articles (`MARQUEURS_TRONCATURE` dans `nettoyage.py`, règles en version 3).
+- À distinguer du paywall complet (Agrimaroc), où il n'y a aucun contenu :
+  ces articles restent en `echec_extraction`.
+- **Utilité** : on pourra exclure ou pondérer ces textes partiels pour
+  l'annotation, le résumé ou l'extraction de faits.
+
 ---
 
 ## Avancement
@@ -280,8 +315,9 @@ accompagné d'un rapport rédigé à la fin à partir de ce journal.
 **Prochaines étapes**
 - Module 1 : nettoyage, filtres, langue, dédoublonnage, puis normalisation,
   selon les choix de D11.
-- Un article Le360 est en espagnol (« Mundial 2030: ¡Señora Cristina
-  Cubero… »). Le filtre de langue devra l'écarter.
+- ~~Un article Le360 est en espagnol~~ *(corrigé en session 3 : seul son
+  titre, « Mundial 2030: ¡Señora Cristina Cubero… », est en espagnol ; le
+  texte est en français, et l'article est donc gardé à juste titre).*
 
 ### 2026-12-17 — Session 2 (suite) : pertinence par mots-clés et état de Google News
 
@@ -354,6 +390,83 @@ ou un barrage de la région.
   site du média d'origine, par exemple via son plan de site (sitemap), plutôt
   qu'en décodant le lien Google. Cela fournirait des exemples positifs pour
   le module 2.
+
+### 2026-12-17 — Session 3 : module 1 (prétraitement)
+
+**Ce qui a été fait**
+- Commit `9e97b81` : comptage par mots-clés, D11 révisée, D12.
+- `src/preprocessing/` :
+  - `nettoyage.py` : texte propre, langue, filtres ;
+  - `doublons.py` : 5-grammes de mots, Jaccard et inclusion, regroupement en
+    groupes, original le plus ancien ;
+  - `normalisation.py` : spaCy `fr_core_news_sm`, `NUM`, unités.
+- `scripts/pretraiter.py` : script relançable avec bilan chiffré.
+  `scripts/reextraire.py` remet à zéro le prétraitement d'un article réparé.
+- Dépendances ajoutées : langdetect 1.0.9, spaCy 3.8 et fr_core_news_sm 3.8.0.
+
+**Résultats** (502 articles, dont 7 en `echec_extraction` non traités)
+- **456 articles gardés** (`pretraite`) et **39 écartés**, soit 35
+  quasi-doublons, 1 doublon exact et 3 articles en anglais (TelQuel).
+- Aucun article sous 150 caractères. Le texte gardé le plus court fait 251
+  caractères (TelQuel).
+- **24 groupes de doublons** (60 articles). Aucun groupe ne contient deux
+  articles d'une même source, et l'original est toujours le plus ancien.
+  - L'unique doublon exact est la même dépêche publiée mot pour mot par
+    SNRTnews (11 h 10) puis Le360 (13 h 31).
+  - 1 seule paire n'est retenue que par le critère d'inclusion (J = 0,44,
+    I = 0,81) : c'est bien la même dépêche, avec un paragraphe ajouté.
+- **Nettoyage** : 2,6 % du texte retiré en moyenne. Le détail par source :
+  - Médias24 : 30,6 %, à cause des blocs « à lire aussi » ;
+  - Challenge : 4,1 % ;
+  - Le360 : 0,8 % ;
+  - TelQuel : 0,5 % ;
+  - MAP, Yabiladi, Hespress, La Vie Éco : 0 %.
+- **Texte normalisé** : 331 jetons par article en moyenne, avec un
+  vocabulaire de 12 099 lemmes. Lemmes les plus fréquents : NUM, maroc,
+  pourcent, national, marocain, santé, public, ministre, projet…
+- Tests :
+  - une relance immédiate traite 0 article ;
+  - 3 reprises remises à `brut` sont retrouvées comme doublons du même
+    original, sans doublon dans `reprises`.
+- Durée : environ 1 minute pour 495 articles, surtout à cause de spaCy.
+
+**Problèmes rencontrés et solutions**
+- Lemmes « être » et « nouveau » parmi les plus fréquents : les formes
+  conjuguées ou accordées ne sont pas dans la liste des mots vides. On filtre
+  désormais aussi sur le lemme.
+- Article au titre espagnol : la détection se fait sur le texte, qui est en
+  français. Il est donc gardé, ce qui corrige la note de la session 2.
+- Petite erreur du modèle spaCy : « stocke » donne le lemme « stock ». C'est
+  acceptable pour TF-IDF et LDA. On pourra essayer `fr_core_news_md` si
+  besoin.
+
+**Vérification de Médias24** (30,6 % du texte retiré, à la demande de
+l'utilisateur)
+- 3 articles ont été inspectés, avant et après nettoyage. Le texte retiré
+  est uniquement le bloc « à lire aussi » : 5 ou 6 titres d'**autres**
+  articles, chacun suivi de son chapeau. Il représente en moyenne 44 % des 15
+  articles concernés. Aucun paragraphe de l'article lui-même n'est supprimé.
+- Deux éléments d'interface restaient en fin de texte :
+  - « Je m'abonne », qui signale 2 articles réservés aux abonnés et tronqués
+    (environ 400 et 600 caractères : le chapeau seul est gardé) ;
+  - « À découvrir ».
+- Ces deux lignes ont été ajoutées aux coupures de Médias24. Les règles sont
+  passées en **version 2**, et le corpus a été retraité automatiquement : on
+  obtient les mêmes chiffres, et il ne reste plus aucune de ces deux lignes.
+- Les autres lignes courtes répétées sont du vrai contenu :
+  - « Mesdames et Messieurs, » ouvre des discours officiels (SNRTnews) ;
+  - les intertitres variables de TelQuel.
+
+**Validation du module 1**
+- Module 1 validé.
+- Les 2 articles Médias24 tronqués sont gardés avec `tronque: true` (D14).
+  Après la version 3 des règles, ce sont les 2 seuls articles marqués.
+
+**Prochaines étapes**
+- Décider si le prétraitement doit suivre automatiquement chaque collecte
+  dans la tâche cron.
+- Extension du module 0, « archive ciblée » (voir l'étape prévue).
+- Puis annotation et module 2.
 
 ### 2026-12-17 — Dépôt GitHub et utilisation sur Colab
 

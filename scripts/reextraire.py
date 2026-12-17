@@ -91,7 +91,14 @@ def main() -> None:
             # On ne garde que la toute première version (si le script est relancé).
             if "texte_extraction_initiale" not in col.find_one({"_id": doc["_id"]}, {"texte_extraction_initiale": 1}):
                 maj["texte_extraction_initiale"] = doc["texte"]
-        col.update_one({"_id": doc["_id"]}, {"$set": maj})
+        operation = {"$set": maj}
+        if "texte" in maj:
+            # Le texte a changé : le prétraitement (module 1) est à refaire.
+            # Le statut "brut" + l'effacement de ces champs suffisent pour que
+            # scripts/pretraiter.py le reprenne à sa prochaine exécution.
+            operation["$unset"] = {c: "" for c in (
+                "texte_propre", "texte_normalise", "exclusion", "reprises", "tronque", "pretraitement")}
+        col.update_one({"_id": doc["_id"]}, operation)
 
         resultat = "réparé" if not res["erreur"] else f"toujours en échec ({res['erreur']})"
         bilan[(doc["source"], resultat)] += 1

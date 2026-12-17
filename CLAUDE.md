@@ -8,5 +8,6 @@ dans Décisions du projet si un nouveau choix technique a été fait.
 
 ## Commits
 
-Faire un commit git à la fin de chaque étape validée par l'utilisateur
-(pas avant sa validation). Ne jamais commiter .env, data/ ni les journaux.
+Commit et push (vers origin, GitHub) à la fin de chaque étape validée par
+l'utilisateur (pas avant sa validation). Ne jamais commiter .env, data/ ni
+les journaux.

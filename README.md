@@ -14,7 +14,7 @@ thèmes et les résumés. Le projet ne comporte ni chatbot ni RAG.
 | # | Module | Dossier | État |
 |---|--------|---------|------|
 | 0 | Constitution du corpus (RSS → texte complet → MongoDB) | `src/collect/` | ✅ fait |
-| 1 | Prétraitement (langue, nettoyage, segmentation, tokenisation, lemmatisation, mots vides, normalisation nombres/unités, statistiques) | `src/preprocessing/` | à faire |
+| 1 | Prétraitement (langue, nettoyage, segmentation, tokenisation, lemmatisation, mots vides, normalisation nombres/unités, statistiques) | `src/preprocessing/` | ✅ fait |
 | 2 | Classification de pertinence (TF-IDF + régression logistique, puis CamemBERT) | `src/classification/` | à faire |
 | 3 | Classification du type d'événement | `src/classification/` | à faire |
 | 4 | NER (génériques + BARRAGE, CULTURE, ORGANISME, QUANTITE) | `src/ner/` | à faire |
@@ -168,6 +168,38 @@ Flux non retenus (détails dans `config/sources.yaml`) :
 - **Google News RSS** (recherche par mots-clés) : désactivé. Les liens fournis
   sont des redirections Google opaques qu'on ne peut pas décoder de façon
   fiable : on n'obtient ni l'URL réelle ni le texte de l'article.
+
+## Module 1 : prétraitement
+
+```bash
+python scripts/pretraiter.py          # traite les nouveaux articles (relançable)
+python scripts/pretraiter.py --tout   # retraite tout le corpus
+```
+
+Le champ `texte` n'est jamais modifié : le prétraitement **ajoute** des champs.
+
+| Champ | Description | Utilisé par |
+|-------|-------------|-------------|
+| `texte_propre` | texte nettoyé : encarts « Lire aussi », signatures, intertitres fixes d'un média, tweets intégrés et URL retirés. Casse, ponctuation et nombres conservés | CamemBERT, NER, extraction, résumé, BERTopic |
+| `texte_normalise` | lemmes en minuscules, sans mots vides ni ponctuation, nombres → `NUM`, unités unifiées (`m3`, `hm3`, `pourcent`, `ha`, `dh`, `mm`, `degre`) | TF-IDF, LDA |
+| `langue` | détectée avec langdetect | filtre |
+| `exclusion` | `None` si l'article est gardé, sinon `{"raison", "doublon_de"}` | filtre |
+| `reprises` | autres médias ayant publié le même texte (`source`, `url`) | dashboard |
+| `tronque` | `true` si l'article est coupé par un paywall : seul le début est disponible | annotation, résumé |
+| `statut` | `pretraite` (gardé) ou `ecarte` | suivi du pipeline |
+
+Raisons d'exclusion : `texte_vide`, `extraction_invalide`, `texte_trop_court`
+(moins de 150 caractères), `langue_non_fr`, `doublon_exact`, `quasi_doublon`.
+
+**Doublons.** Deux articles publiés à 3 jours d'écart au plus sont des
+doublons si leurs suites de 5 mots se recouvrent (Jaccard ≥ 0,5 ou
+inclusion ≥ 0,8). Dans chaque groupe, le plus ancien est gardé et reçoit la
+liste des `reprises`.
+
+Les règles de nettoyage propres à chaque média sont dans
+`src/preprocessing/nettoyage.py` (dictionnaire `REGLES_SOURCES`). Après une
+modification des règles, augmente `VERSION` dans `scripts/pretraiter.py` : le
+script retraitera alors tout le corpus.
 
 ## Utilisation sur Google Colab
 
