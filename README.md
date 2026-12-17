@@ -95,13 +95,15 @@ python scripts/reextraire.py --simulation   # liste les articles ciblés
 python scripts/reextraire.py
 ```
 
-### Collecte automatique (cron)
+### Collecte et prétraitement automatiques (cron)
 
-La collecte est planifiée à 7 h et 19 h avec cron. Les chemins sont absolus,
-car cron ne lance pas les commandes depuis le dossier du projet :
+cron lance la collecte à 7 h et 19 h, puis le prétraitement (module 1) des
+nouveaux articles. Les chemins sont absolus, car cron ne lance pas les
+commandes depuis le dossier du projet. `&&` fait que le prétraitement ne
+tourne que si la collecte n'a pas planté.
 
 ```
-0 7,19 * * * /home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/.venv/bin/python /home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/scripts/collecter.py > /home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/data/raw/cron.log 2>&1
+0 7,19 * * * (/home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/.venv/bin/python /home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/scripts/collecter.py && /home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/.venv/bin/python /home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/scripts/pretraiter.py) > /home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/data/raw/cron.log 2>&1
 ```
 
 - `crontab -l` : vérifier que la tâche est installée.
@@ -112,6 +114,7 @@ car cron ne lance pas les commandes depuis le dossier du projet :
 
 Les deux fichiers de journal :
 - `data/raw/cron.log` : la sortie de la **dernière** exécution seulement
+  (bilan de collecte puis bilan de prétraitement)
   (écrasée à chaque fois avec `>`). On y voit aussi un éventuel plantage
   complet du script.
 - `data/raw/collecte.log` : l'**historique** de toutes les collectes, bilans

@@ -487,3 +487,24 @@ l'utilisateur)
   - les données annotées et les modèles sur Google Drive.
 - Le module 1 n'est pas inclus dans ce commit : il attend encore d'être
   validé.
+
+### 2026-12-17 — Module 1 validé et prétraitement automatique
+
+**Ce qui a été fait**
+- Module 1 commité et poussé (`93c5f75`), avec le champ `tronque` (D14).
+- `CLAUDE.md` : « commit et push à la fin de chaque étape validée ».
+- **cron** : `(collecter.py && pretraiter.py) > cron.log`, à 7 h et 19 h.
+  - `&&` : le prétraitement ne tourne que si la collecte réussit.
+  - `cron.log` contient les deux bilans de la dernière exécution.
+
+**Résultats**
+- Test de la commande exacte de cron, lancée depuis `/` avec `sh` : code
+  retour 0.
+- 19 nouveaux articles collectés, puis prétraités dans la foulée : 15
+  gardés, 3 quasi-doublons et 1 doublon exact, rattachés à 3 groupes.
+- Corpus : 521 articles, dont 471 `pretraite`, 43 `ecarte`, 7
+  `echec_extraction` et 0 `brut` en attente.
+
+**Prochaines étapes**
+- Plan de l'extension « archive ciblée » du module 0 (D12), à valider avant
+  de coder.
