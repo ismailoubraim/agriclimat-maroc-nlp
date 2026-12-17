@@ -7,6 +7,10 @@ Règles de politesse appliquées :
    la dernière requête par domaine).
 3. Respect du fichier robots.txt de chaque site.
 4. Timeout : on n'attend pas indéfiniment une page qui ne répond pas.
+5. Crawl-delay : si robots.txt demande un délai plus long que le nôtre (ex.
+   La Vie Éco : 10 s), c'est le sien qui s'applique.
+Toutes les requêtes passent par Telechargeur.get(), qui applique ces règles :
+aucune requête ne peut les oublier.
 
 Choix technique : trafilatura est une bibliothèque spécialisée dans l'extraction
 du "texte principal" d'une page (sans menus, pubs, commentaires...). Elle est
@@ -105,14 +109,21 @@ class Telechargeur:
         })
         self._derniere_requete: dict[str, float] = {}   # domaine -> horodatage
         self._robots: dict[str, RobotFileParser | None] = {}  # domaine -> parseur
+        self._crawl_delay: dict[str, float] = {}  # domaine -> Crawl-delay de robots.txt
 
     # --- Politesse -----------------------------------------------------------
+    def delai_pour(self, dom: str) -> float:
+        """Délai à respecter pour un domaine : le plus grand entre le nôtre et
+        le Crawl-delay demandé par son robots.txt."""
+        return max(self.delai, self._crawl_delay.get(dom, 0.0))
+
     def _attendre(self, url: str) -> None:
         """Attend si la dernière requête vers ce domaine est trop récente."""
         dom = domaine(url)
+        delai = self.delai_pour(dom)
         ecoule = time.monotonic() - self._derniere_requete.get(dom, 0.0)
-        if ecoule < self.delai:
-            time.sleep(self.delai - ecoule)
+        if ecoule < delai:
+            time.sleep(delai - ecoule)
         self._derniere_requete[dom] = time.monotonic()
 
     def autorise(self, url: str) -> bool:
@@ -130,6 +141,11 @@ class Telechargeur:
                     parseur = None
                 else:
                     parseur.parse(rep.text.splitlines())
+                    # Crawl-delay applicable à notre user-agent (sinon au groupe "*").
+                    crawl = parseur.crawl_delay(self.user_agent)
+                    if crawl:
+                        self._crawl_delay[dom] = float(crawl)
+                        log.info("%s : Crawl-delay de %s s respecté", dom, crawl)
             except requests.RequestException as e:
                 log.warning("robots.txt illisible pour %s (%s) : on continue", dom, e)
                 parseur = None
@@ -139,7 +155,13 @@ class Telechargeur:
 
     # --- Requêtes ------------------------------------------------------------
     def get(self, url: str) -> requests.Response:
-        """GET poli (délai + timeout). Lève une exception en cas d'erreur HTTP."""
+        """
+        GET poli : robots.txt (autorisation + Crawl-delay), délai, timeout.
+        Lève PermissionError si robots.txt interdit l'URL, et une exception
+        requests en cas d'erreur HTTP.
+        """
+        if not self.autorise(url):  # charge aussi le Crawl-delay du domaine
+            raise PermissionError(f"interdit par robots.txt : {url}")
         self._attendre(url)
         rep = self.session.get(url, timeout=self.timeout, allow_redirects=True)
         rep.raise_for_status()

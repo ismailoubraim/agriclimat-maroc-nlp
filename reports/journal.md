@@ -134,15 +134,49 @@ accompagné d'un rapport rédigé à la fin à partir de ce journal.
 - **Le Souss devient un filtre géographique**, appliqué au module 4 (NER) à
   partir des lieux détectés, et une vue dédiée dans le dashboard.
 
-### Étape prévue : extension du module 0, « archive ciblée »
-- **Quand** : après le module 1, avant l'annotation.
-- **Quoi** : récupérer des articles pertinents anciens à partir des titres,
-  sources et dates trouvés par Google News, **directement sur les sites
-  d'origine** (plan de site / sitemap), en respectant `robots.txt`. On ne
+### D15. Règles pour le module 2 (classification de pertinence)
+- **Pas de caractéristique liée à la collecte** : `type_source`, `requete`,
+  `source` et la date ne sont jamais des caractéristiques (features) du
+  classifieur. Ils sont liés à la manière dont l'article a été trouvé, pas à
+  son contenu : ce serait une fuite d'information.
+- **Annotation manuelle** de tous les articles, y compris ceux de l'archive
+  ciblée. Un article trouvé par mot-clé n'est pas forcément pertinent.
+- **Jeu de test issu uniquement du flux RSS naturel** (collecte quotidienne).
+  Il reflète la vraie proportion d'articles du thème et sert à mesurer les
+  performances réelles. L'archive ne sert qu'à l'entraînement.
+- **Archive aléatoire contre le biais de date.** Dans les plans de site des
+  mêmes mois que l'archive ciblée, on tire aussi des articles **au hasard,
+  sans mot-clé** (`type_source = "archive_aleatoire"`), à raison d'environ 1
+  article aléatoire pour 2 articles ciblés. Raison : sans eux, presque tous
+  les articles anciens seraient pertinents, et la date (ou l'époque d'écriture)
+  permettrait de deviner la classe. Avec eux, l'archive contient des articles
+  anciens pertinents **et** non pertinents.
+
+### D16. Extension du module 0 : archive ciblée et archive aléatoire
+- **Principe** : Google News fournit le titre, le domaine et la date d'articles
+  du thème. L'URL est retrouvée **sur le site d'origine**, via son plan de
+  site (sitemap), en respectant `robots.txt` et son `Crawl-delay`. On ne
   décode pas les liens Google.
-- Ces articles auront `type_source = "archive_ciblee"`.
-- **Pourquoi** : enrichir les exemples positifs du module 2. Environ 59 % des
-  résultats Google News viennent de nos propres sources.
+- **Période** : à partir du 1er janvier 2020.
+- **Volume** : environ 300 articles ciblés et environ 150 articles aléatoires.
+- **Sources** : celles qui ont un plan de site exploitable (Le360, LesEco,
+  Hespress FR, Médias24, Agrimaroc, La Vie Éco). TelQuel et Le Matin n'en ont
+  pas et ne sont pas couverts.
+- **Mots-clés (niveau Maroc, D12)** :
+  - barrage Maroc, sécheresse Maroc, stress hydrique, dessalement Maroc ;
+  - irrigation Maroc, campagne agricole, pluviométrie Maroc ;
+  - nappe phréatique Maroc, pénurie d'eau, eau potable Maroc ;
+  - ressources hydriques, inondations Maroc, agrumes Maroc, cheptel Maroc ;
+  - Génération Green, ORMVA, changement climatique Maroc ;
+  - plus les mots-clés Souss existants.
+- **Correspondance titre ↔ URL** : similarité de Jaccard entre les mots du
+  titre et ceux du slug de l'URL. Une URL est acceptée si son score est d'au
+  moins 0,6 et nettement meilleur que le deuxième. Sinon, le candidat est
+  marqué `ambigu` ou `introuvable`. Un échantillon d'environ 30
+  correspondances est vérifié à la main avant la vraie collecte.
+- **Suivi** : les candidats sont stockés dans une collection MongoDB à part,
+  avec un statut. On peut reprendre le processus et compter les pertes à
+  chaque étape.
 
 ### D13. Choix de mise en œuvre du module 1
 - **Champs ajoutés au même document** : `texte_propre`, `texte_normalise`,
@@ -508,3 +542,20 @@ l'utilisateur)
 **Prochaines étapes**
 - Plan de l'extension « archive ciblée » du module 0 (D12), à valider avant
   de coder.
+
+### 2026-12-17 — Étape 0 de l'archive : respect du Crawl-delay
+
+**Ce qui a été fait**
+- Plan de l'archive validé (D15, D16).
+- **Correctif du module 0** : `Telechargeur.get()` vérifie toujours
+  `robots.txt`, puis applique le plus grand délai entre celui de la
+  configuration (2 s) et le `Crawl-delay` du site.
+
+**Problème corrigé**
+- La Vie Éco demande `Crawl-delay: 10` à tous les robots. Jusqu'ici, notre
+  collecte quotidienne n'appliquait que 2 s entre deux requêtes. Le code
+  vérifiait bien les `Disallow`, mais ignorait le `Crawl-delay`.
+
+**Résultat**
+- Deux requêtes vers La Vie Éco prennent maintenant 20,1 s : 10 s après
+  `robots.txt`, puis 10 s entre les deux pages. Médias24 reste à 2 s.
