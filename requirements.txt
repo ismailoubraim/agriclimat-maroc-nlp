@@ -1,0 +1,11 @@
+# --- Module 0 : collecte et stockage ---
+pymongo>=4.6          # client MongoDB
+python-dotenv>=1.0    # lecture du fichier .env
+feedparser>=6.0       # lecture des flux RSS/Atom
+requests>=2.31        # téléchargement des pages
+trafilatura>=1.12     # extraction du texte principal d'une page HTML
+PyYAML>=6.0           # lecture de config/sources.yaml
+tqdm>=4.66            # barres de progression
+
+# Les dépendances des modules suivants (spaCy, scikit-learn, transformers,
+# streamlit...) seront ajoutées au fur et à mesure.

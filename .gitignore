@@ -1,0 +1,36 @@
+# --- Secrets : ne JAMAIS versionner ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+secrets*
+
+# --- Environnement virtuel et caches Python ---
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+
+# --- Notebooks ---
+.ipynb_checkpoints/
+
+# --- Données et modèles : ni versionnés ni publiés ---
+# Le contenu de data/ est ignoré ; seuls les fichiers .gitkeep sont gardés
+# pour que l'arborescence (raw/, processed/, annotated/) existe après un clone.
+data/*/*
+models/*
+!**/.gitkeep
+
+# --- Journaux (collecte.log, sa rotation collecte.log.1..5, cron.log) ---
+*.log
+*.log.*
+
+# --- Éditeurs / système ---
+.vscode/
+.idea/
+.DS_Store

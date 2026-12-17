@@ -1,0 +1,115 @@
+# =============================================================================
+# Sources de collecte du corpus (module 0)
+# =============================================================================
+# - Pour ajouter un flux : copier un bloc, changer nom/url, puis le tester avec
+#       python -m src.collect.test_feeds
+# - Pour désactiver un flux sans le supprimer : actif: false
+# - Toutes les URL "actives" ci-dessous ont été testées le 2026-12-17
+#   (réponse HTTP 200 + flux RSS valide contenant des articles récents).
+# =============================================================================
+
+parametres:
+  # Pause minimale (en secondes) entre deux requêtes vers un même site.
+  delai_secondes: 2
+  # Temps maximum d'attente d'une réponse (secondes).
+  timeout: 20
+  # User-agent clair : les sites savent qui les contacte et pourquoi.
+  user_agent: "ProjetEtudiantNLP-Souss/0.1 (projet educatif de veille eau-climat-agriculture; usage non commercial)"
+  # En dessous de ce nombre de caractères, un texte est considéré "trop court"
+  # (utilisé par le script de vérification).
+  longueur_min_texte: 300
+
+# -----------------------------------------------------------------------------
+# Flux RSS de médias marocains francophones
+# -----------------------------------------------------------------------------
+flux_rss:
+  - nom: Le360
+    url: https://fr.le360.ma/arc/outboundfeeds/rss/?outputType=xml
+    actif: true
+  - nom: Medias24
+    url: https://medias24.com/feed/
+    actif: true
+  - nom: Hespress FR
+    url: https://fr.hespress.com/feed
+    actif: true
+  - nom: MAP Express
+    url: https://www.mapexpress.ma/feed/
+    actif: true
+  # MAP (mapnews.ma) : le flux global /fr/rss.xml est abandonné (dernier
+  # article en 2022). On utilise les flux par rubrique, qui sont à jour.
+  - nom: MAP Régional
+    url: https://www.mapnews.ma/fr/actualites/regional/rss
+    actif: true
+  - nom: MAP Economie
+    url: https://www.mapnews.ma/fr/actualites/economie/rss
+    actif: true
+  - nom: MAP Général
+    url: https://www.mapnews.ma/fr/actualites/general/rss
+    actif: true
+  - nom: SNRTnews
+    url: https://snrtnews.com/rss/fr.xml
+    actif: true
+  - nom: TelQuel
+    url: https://telquel.ma/feed
+    actif: true
+  - nom: LesEco
+    url: https://leseco.ma/feed/
+    actif: true
+  - nom: Challenge
+    url: https://www.challenge.ma/feed/
+    actif: true
+  - nom: La Vie Eco
+    url: https://www.lavieeco.com/feed/
+    actif: true
+  - nom: Aujourd'hui le Maroc
+    url: https://aujourdhui.ma/feed
+    actif: true
+  # Le Desk : le flux fonctionne, mais les pages d'articles renvoient 403
+  # (accès refusé) à notre user-agent (site en grande partie payant).
+  # On respecte ce refus : désactivé.
+  - nom: Le Desk
+    url: https://ledesk.ma/feed/
+    actif: false
+  - nom: Yabiladi
+    url: https://www.yabiladi.com/rss/news.xml
+    actif: true
+  # Média spécialisé agriculture : très utile pour le domaine du projet.
+  - nom: Agrimaroc
+    url: https://www.agrimaroc.ma/feed/
+    actif: true
+
+  # --- Flux testés qui NE fonctionnent PAS (gardés pour mémoire) -------------
+  # L'Economiste : /rss et /feed renvoient une page HTML, /rss.xml -> 404,
+  #                aucun lien RSS sur la page d'accueil.
+  # Le Matin     : /rss renvoie du HTML, /rss.xml et /feed -> 404.
+  # L'Opinion    : /rss, /feed, /xml/syndication.rss -> 404.
+  # H24info      : /feed/ est annoncé sur la page d'accueil mais renvoie un
+  #                contenu vide pour notre user-agent.
+
+# -----------------------------------------------------------------------------
+# Google News RSS (recherche par mots-clés)
+# -----------------------------------------------------------------------------
+# DÉSACTIVÉ (actif: false). Les flux de recherche répondent bien (50 à 100
+# résultats par mot-clé), MAIS les liens sont du type
+#   https://news.google.com/rss/articles/CBMi...
+# et non l'URL de l'article. Depuis 2024, l'identifiant encodé ne contient plus
+# l'URL (c'est un jeton opaque), et la redirection passe par du JavaScript.
+# Les seules méthodes de décodage connues appellent une API interne non
+# documentée de Google, qui change régulièrement : pas fiable.
+# Conséquences si on l'activait : pas de texte complet (statut
+# "echec_extraction") et une URL Google à la place de l'URL réelle, donc des
+# doublons possibles avec les flux des médias.
+google_news:
+  actif: false
+  url_modele: "https://news.google.com/rss/search?q={requete}&hl=fr&gl=MA&ceid=MA:fr"
+  mots_cles:
+    - barrage Souss
+    - sécheresse Agadir
+    - irrigation Chtouka
+    - dessalement Agadir
+    - Taroudant agriculture
+    - barrage Youssef Ben Tachfine
+    - nappe phréatique Souss-Massa
+    - stress hydrique Souss
+    - agrumes Taroudant
+    - primeurs Chtouka

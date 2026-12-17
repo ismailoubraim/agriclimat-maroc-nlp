@@ -1,0 +1,181 @@
+# Veille NLP : eau, climat et agriculture dans le Souss-Massa
+
+Projet étudiant d'apprentissage du traitement automatique des langues (NLP).
+Il construit un pipeline qui collecte l'actualité marocaine francophone et en
+extrait de l'information sur l'eau (barrages, nappes, dessalement), le climat
+(sécheresse, pluies) et l'agriculture dans la région Souss-Massa.
+
+**Livrable final : un tableau de bord Streamlit** (dossier `dashboard/`) qui lit
+directement la base MongoDB et présente les articles, les faits extraits, les
+thèmes et les résumés. Le projet ne comporte ni chatbot ni RAG.
+
+## Modules du pipeline
+
+| # | Module | Dossier | État |
+|---|--------|---------|------|
+| 0 | Constitution du corpus (RSS → texte complet → MongoDB) | `src/collect/` | ✅ fait |
+| 1 | Prétraitement (langue, nettoyage, segmentation, tokenisation, lemmatisation, mots vides, normalisation nombres/unités, statistiques) | `src/preprocessing/` | à faire |
+| 2 | Classification de pertinence (TF-IDF + régression logistique, puis CamemBERT) | `src/classification/` | à faire |
+| 3 | Classification du type d'événement | `src/classification/` | à faire |
+| 4 | NER (génériques + BARRAGE, CULTURE, ORGANISME, QUANTITE) | `src/ner/` | à faire |
+| 5 | Extraction de faits structurés (barrage, indicateur, valeur, date) | `src/extraction/` | à faire |
+| 6 | Topic modeling (LDA vs BERTopic) et tonalité | `src/analysis/` | à faire |
+| 7 | Résumé automatique | `src/analysis/` | à faire |
+| – | Tableau de bord Streamlit (livrable) | `dashboard/` | à faire |
+
+**Stockage** : MongoDB (local) pour les articles, les textes nettoyés et les
+annotations ; MySQL (local) pour les résultats structurés finaux (faits,
+entités, événements), avec un schéma défini après les modules 4 et 5.
+
+Chaque module met à jour le champ `statut` des articles dans MongoDB
+(`brut` → étapes suivantes), ce qui permet de reprendre le traitement là où il
+s'est arrêté.
+
+## Arborescence
+
+```
+projet-nlp-souss/
+├── config/sources.yaml     # flux RSS et mots-clés (à modifier librement)
+├── data/
+│   ├── raw/                # journaux de collecte (collecte.log)
+│   ├── processed/
+│   └── annotated/          # exports des données annotées (pour Colab)
+├── src/                    # code importable (package Python "src")
+│   ├── config.py           # chemins, lecture de .env et de sources.yaml
+│   ├── collect/            # module 0
+│   └── preprocessing/ classification/ ner/ extraction/ analysis/ pipeline/
+├── scripts/
+│   ├── collecter.py        # lance la collecte
+│   └── verifier_corpus.py  # statistiques du corpus
+├── notebooks/  models/  dashboard/  reports/
+├── requirements.txt  pyproject.toml  .env.example
+```
+
+## Installation (en local)
+
+Prérequis : Python ≥ 3.10 et MongoDB installé en local.
+
+```bash
+# 1. Environnement virtuel
+python3 -m venv .venv
+source .venv/bin/activate
+
+# 2. Dépendances + installation du projet en mode "éditable"
+#    (permet `from src... import ...` depuis n'importe où, notebooks compris)
+pip install -r requirements.txt
+pip install -e .
+
+# 3. Configuration : copier le modèle puis l'adapter si besoin
+cp .env.example .env          # contient MONGO_URI=mongodb://localhost:27017
+
+# 4. Démarrer MongoDB (Ubuntu)
+sudo systemctl start mongod
+# (optionnel) le démarrer automatiquement au boot :
+sudo systemctl enable mongod
+```
+
+Le fichier `.env` n'est jamais versionné (il est dans `.gitignore`).
+
+## Module 0 : collecte du corpus
+
+```bash
+# Tester les flux déclarés dans config/sources.yaml (n'écrit rien en base)
+python -m src.collect.test_feeds
+
+# Collecter (relançable à volonté : aucun doublon n'est créé)
+python scripts/collecter.py
+python scripts/collecter.py --max 5           # test rapide : 5 articles par flux
+python scripts/collecter.py --source agri     # seulement les flux dont le nom contient "agri"
+
+# État du corpus : total, sources, dates, longueurs, textes vides, exemples
+python scripts/verifier_corpus.py
+```
+
+### Collecte automatique (cron)
+
+La collecte est planifiée à 7 h et 19 h avec cron. Les chemins sont absolus,
+car cron ne lance pas les commandes depuis le dossier du projet :
+
+```
+0 7,19 * * * /home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/.venv/bin/python /home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/scripts/collecter.py > /home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/data/raw/cron.log 2>&1
+```
+
+- `crontab -l` : vérifier que la tâche est installée.
+- `crontab -e` : modifier ou supprimer la tâche.
+- La collecte ne tourne que si le PC est allumé à l'heure prévue. Une collecte
+  manquée n'est pas rattrapée, mais la suivante récupère ce qui est encore
+  dans les flux.
+
+Les deux fichiers de journal :
+- `data/raw/cron.log` : la sortie de la **dernière** exécution seulement
+  (écrasée à chaque fois avec `>`). On y voit aussi un éventuel plantage
+  complet du script.
+- `data/raw/collecte.log` : l'**historique** de toutes les collectes, bilans
+  compris. La rotation est automatique : au-delà de 1 Mo, le fichier est
+  archivé en `collecte.log.1` … `.5`, soit environ 6 Mo au maximum.
+
+### Fonctionnement
+
+1. Lecture des flux RSS actifs de `config/sources.yaml` (feedparser).
+2. Normalisation de l'URL de chaque article : minuscules pour le domaine,
+   suppression des `utm_*` et autres paramètres de suivi, du `#fragment` et du
+   slash final.
+3. Si l'URL est déjà en base, on passe : rien n'est re-téléchargé.
+4. Sinon, la page est téléchargée et son texte principal extrait avec
+   **trafilatura**.
+5. Insertion dans MongoDB (base `nlp_souss`, collection `articles`). Un
+   **index unique sur `url`** garantit l'absence de doublons.
+
+Politesse envers les sites : user-agent explicite, délai de 2 s entre deux
+requêtes vers un même site, respect de `robots.txt`, timeout. Une erreur sur un
+flux ou un article est journalisée (`data/raw/collecte.log`) et n'arrête pas la
+collecte.
+
+**Aucun filtrage de pertinence** n'est fait à ce stade : les articles hors
+sujet sont conservés pour servir d'exemples négatifs au classifieur (module 2).
+
+### Schéma d'un article
+
+| Champ | Description |
+|-------|-------------|
+| `titre`, `texte` | titre et texte complet extrait |
+| `date_publication` | date du flux RSS (ou, à défaut, de la page) |
+| `source` | nom du flux (ex. `Hespress FR`) |
+| `url` | URL normalisée, **unique** |
+| `date_collecte` | date de collecte (UTC) |
+| `langue` | vide pour l'instant (rempli au module 1) |
+| `statut` | `brut`, ou `echec_extraction` si aucun texte n'a pu être extrait |
+| `type_source` | `rss` ou `google_news` |
+| `requete` | mot-clé Google News à l'origine de l'article. **Ne jamais l'utiliser comme feature d'un classifieur** (fuite d'information). |
+| `resume_rss` | description fournie par le flux |
+
+### Sources
+
+16 flux ont été testés le 17/12/2026 : 15 sont actifs, Le Desk est désactivé
+(voir plus bas). Il s'agit de Le360, Médias24, Hespress FR, MAP Express, MAP
+(rubriques Régional, Économie, Général), SNRTnews, TelQuel, LesEco, Challenge,
+La Vie Éco, Aujourd'hui le Maroc, Yabiladi, Agrimaroc et Le Desk.
+
+Flux non retenus (détails dans `config/sources.yaml`) :
+- **L'Economiste, Le Matin, L'Opinion** : aucun flux RSS fonctionnel trouvé.
+- **H24info** : le flux renvoie un contenu vide à notre user-agent.
+- **Le Desk** : le flux marche, mais les articles renvoient 403 (site payant).
+- **Google News RSS** (recherche par mots-clés) : désactivé. Les liens fournis
+  sont des redirections Google opaques qu'on ne peut pas décoder de façon
+  fiable : on n'obtient ni l'URL réelle ni le texte de l'article.
+
+## Entraînement sur Google Colab
+
+Les entraînements lourds (fine-tuning de CamemBERT) se font sur Colab. Le code
+de `src/` y est importable :
+
+```python
+!git clone <url-du-depot> projet-nlp-souss
+%cd projet-nlp-souss
+!pip install -q -r requirements.txt && pip install -q -e .
+```
+
+Colab **n'a pas accès à la base MongoDB locale**. Les données annotées seront
+donc exportées en local vers `data/annotated/` (JSON ou CSV) par un script
+d'export (à écrire au module 2), puis envoyées sur Colab (Google Drive ou
+upload). Les modèles entraînés reviennent ensuite dans `models/`.

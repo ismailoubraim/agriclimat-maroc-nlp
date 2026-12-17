@@ -1,0 +1,17 @@
+# Fichier minimal pour rendre le dossier src/ installable :
+#   pip install -e .
+# Ensuite `from src.collect.db import get_collection` fonctionne depuis
+# n'importe où (terminal, notebook local, Google Colab après un git clone).
+# Les dépendances restent dans requirements.txt.
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "projet-nlp-souss"
+version = "0.1.0"
+description = "Pipeline NLP de veille eau / climat / agriculture dans le Souss-Massa"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+include = ["src*"]
