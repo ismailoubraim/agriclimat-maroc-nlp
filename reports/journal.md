@@ -354,3 +354,23 @@ ou un barrage de la région.
   site du média d'origine, par exemple via son plan de site (sitemap), plutôt
   qu'en décodant le lien Google. Cela fournirait des exemples positifs pour
   le module 2.
+
+### 2026-12-17 — Dépôt GitHub et utilisation sur Colab
+
+**Ce qui a été fait**
+- **`.gitignore` vérifié** avec `git check-ignore` sur des chemins de test.
+  Sont bien ignorés : `.env`, `data/raw/*`, `data/processed/*`,
+  `data/annotated/*`, `models/*`, `venv/` et `.venv/`, `__pycache__/`,
+  `.ipynb_checkpoints/` et `*.log`.
+- **Historique vérifié** (`git log --all --name-only`) : aucun secret, aucune
+  donnée et aucun journal n'a été commité. Dans `data/` et `models/`, seuls
+  les fichiers vides `.gitkeep` sont versionnés, pour garder l'arborescence.
+- **Remote** `origin` = dépôt GitHub privé `ismailoubraim/projet-nlp-souss`.
+  Branche `main` poussée avec ses 3 commits validés.
+- **README** : section « Utilisation sur Google Colab », avec :
+  - un jeton GitHub en lecture seule, stocké dans les Secrets de Colab ;
+  - le clonage puis le retrait du jeton de la configuration git ;
+  - `pip install -e .` ;
+  - les données annotées et les modèles sur Google Drive.
+- Le module 1 n'est pas inclus dans ce commit : il attend encore d'être
+  validé.

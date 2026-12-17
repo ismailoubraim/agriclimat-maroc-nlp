@@ -169,18 +169,71 @@ Flux non retenus (détails dans `config/sources.yaml`) :
   sont des redirections Google opaques qu'on ne peut pas décoder de façon
   fiable : on n'obtient ni l'URL réelle ni le texte de l'article.
 
-## Entraînement sur Google Colab
+## Utilisation sur Google Colab
 
-Les entraînements lourds (fine-tuning de CamemBERT) se font sur Colab. Le code
-de `src/` y est importable :
+Les entraînements lourds (fine-tuning de CamemBERT) se font sur Colab, avec
+un GPU. **Colab n'a pas accès à la base MongoDB locale** : il travaille sur
+les données annotées, exportées en fichiers (JSON ou CSV) puis déposées sur
+Google Drive.
+
+### 1. Une seule fois : un jeton GitHub pour le dépôt privé
+
+1. Sur GitHub : *Settings → Developer settings → Personal access tokens →
+   Fine-grained tokens*. Crée un jeton limité au dépôt `projet-nlp-souss`,
+   avec la seule permission *Contents : Read-only*.
+2. Dans Colab : icône 🔑 *Secrets* dans la barre latérale. Ajoute un secret
+   nommé `GITHUB_TOKEN` et autorise le notebook à y accéder.
+
+Ne colle jamais le jeton en clair dans une cellule : il resterait dans le
+notebook.
+
+### 2. Dans chaque notebook : cloner et installer
 
 ```python
-!git clone <url-du-depot> projet-nlp-souss
-%cd projet-nlp-souss
-!pip install -q -r requirements.txt && pip install -q -e .
+from google.colab import userdata
+jeton = userdata.get("GITHUB_TOKEN")
+
+!git clone -q https://x-access-token:{jeton}@github.com/ismailoubraim/projet-nlp-souss.git
+%cd /content/projet-nlp-souss
+# On retire le jeton de la configuration git du clone :
+!git remote set-url origin https://github.com/ismailoubraim/projet-nlp-souss.git
+
+!pip install -q -r requirements.txt
+!pip install -q -e .
 ```
 
-Colab **n'a pas accès à la base MongoDB locale**. Les données annotées seront
-donc exportées en local vers `data/annotated/` (JSON ou CSV) par un script
-d'export (à écrire au module 2), puis envoyées sur Colab (Google Drive ou
-upload). Les modèles entraînés reviennent ensuite dans `models/`.
+Après `pip install -e .`, le code de `src/` s'importe comme en local, par
+exemple `from src.config import DOSSIER_ANNOTATED`. Le dossier courant étant
+la racine du projet, l'import marche sans redémarrer la session.
+
+Pour récupérer les dernières modifications du code : `!git pull`.
+
+### 3. Données annotées et modèles sur Google Drive
+
+Organisation sur Drive :
+
+```
+MyDrive/projet-nlp-souss/
+├── annotated/   # fichiers exportés depuis la base locale (JSON/CSV)
+└── models/      # modèles entraînés sur Colab
+```
+
+```python
+from google.colab import drive
+drive.mount("/content/drive")
+DRIVE = "/content/drive/MyDrive/projet-nlp-souss"
+
+# Copie des données annotées là où le code les attend (data/annotated/)
+!cp -r {DRIVE}/annotated/. data/annotated/
+
+import pandas as pd
+from src.config import DOSSIER_ANNOTATED
+df = pd.read_json(DOSSIER_ANNOTATED / "pertinence.jsonl", lines=True)  # nom indicatif
+```
+
+À la fin de l'entraînement, sauvegarde le modèle sur Drive, par exemple dans
+`{DRIVE}/models/camembert-pertinence/`. Le disque de Colab est effacé à la
+fermeture de la session. Rapatrie ensuite le modèle dans `models/` en local.
+
+Le script d'export (base locale → `data/annotated/`) sera écrit au
+module 2.
