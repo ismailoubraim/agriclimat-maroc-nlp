@@ -72,15 +72,16 @@ def traiter_entree(entree: EntreeFlux, tel: Telechargeur, collection) -> str:
     if db.url_existe(url, collection):
         return "deja_present"
 
-    texte, date_page = "", None
+    texte, date_page, erreur = "", None, None
     if entree.type_source == "google_news":
         # Lien Google News non décodable de façon fiable (voir sources.yaml) :
         # on ne télécharge rien, l'article sera marqué "echec_extraction".
+        erreur = "lien Google News non décodable"
         log.info("Google News : pas d'extraction pour %s", url)
     else:
         res = tel.extraire_article(entree.url)
-        texte, date_page = res["texte"], res["date"]
-        if res["erreur"]:
+        texte, date_page, erreur = res["texte"], res["date"], res["erreur"]
+        if erreur:
             log.warning("[%s] %s : %s", entree.source, url, res["erreur"])
 
     doc = nouvel_article(
@@ -93,10 +94,11 @@ def traiter_entree(entree: EntreeFlux, tel: Telechargeur, collection) -> str:
         date_publication=entree.date_publication or _date_depuis_page(date_page),
         requete=entree.requete,
         resume_rss=entree.resume,
+        erreur_extraction=erreur,
     )
     if not db.inserer_article(doc, collection):
         return "deja_present"  # inséré entre-temps (ex. présent dans 2 flux)
-    return "insere" if doc["texte"] else "insere_sans_texte"
+    return "insere" if doc["statut"] == "brut" else "insere_sans_texte"
 
 
 def collecter(config: dict, filtre_source: str | None = None, max_par_flux: int | None = None) -> dict:

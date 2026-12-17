@@ -13,7 +13,10 @@ du "texte principal" d'une page (sans menus, pubs, commentaires...). Elle est
 bien évaluée sur ce type de tâche et gère bien le français.
 """
 
+import html
+import json
 import logging
+import re
 import time
 from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
@@ -24,6 +27,66 @@ import trafilatura
 from src.collect.urls import domaine
 
 log = logging.getLogger(__name__)
+
+# --- Détection des extractions ratées ---------------------------------------
+# Un texte non vide n'est pas forcément un bon texte. Ces listes recensent les
+# cas observés dans le corpus ; il suffit de les compléter si on en trouve
+# d'autres (et de relancer scripts/reextraire.py).
+TEXTES_PARASITES = {
+    "default-output-block.skip-main",  # Le360 : trafilatura lit un bloc technique
+}
+MOTIFS_PAYWALL = [
+    "la suite de cet article est réservée aux abonnés",  # Agrimaroc Club
+]
+
+
+def diagnostic_echec(texte: str) -> str | None:
+    """
+    Renvoie la raison de l'échec si le texte extrait est inutilisable
+    (vide, parasite, réservé aux abonnés), sinon None.
+    """
+    t = (texte or "").strip()
+    if not t:
+        return "aucun texte extrait"
+    if t in TEXTES_PARASITES:
+        return "texte parasite (bloc technique de la page)"
+    t_min = t.lower()
+    if any(motif in t_min for motif in MOTIFS_PAYWALL):
+        return "article réservé aux abonnés (paywall)"
+    return None
+
+
+def texte_depuis_fusion(page_html: str) -> str | None:
+    """
+    Extrait le texte d'un article publié avec la plateforme Arc (ex. Le360).
+
+    Ces pages contiennent le contenu de l'article sous forme de données JSON
+    (variable JavaScript `Fusion.globalContent`), découpé en éléments typés :
+    "text" (paragraphe), "header" (intertitre), "interstitial_link" (encart
+    « Lire aussi »), "oembed_response" (publication Instagram intégrée)...
+    On ne garde que les paragraphes et les intertitres. Ces données
+    structurées sont plus fiables qu'une extraction heuristique du HTML : c'est
+    exactement ce que le site affiche comme corps de l'article.
+
+    Renvoie None si la page n'est pas une page Arc (on utilisera trafilatura),
+    ou le texte (éventuellement vide, ex. une caricature sans texte).
+    """
+    m = re.search(r"Fusion\.globalContent\s*=\s*(\{.*?\});\s*Fusion\.", page_html, re.S)
+    if not m:
+        return None
+    try:
+        contenu = json.loads(m.group(1))
+    except json.JSONDecodeError:
+        return None
+    paragraphes = []
+    for element in contenu.get("content_elements", []):
+        if element.get("type") in ("text", "header"):
+            # Le contenu peut contenir du HTML (<a>, <b>...) et des entités (&amp;).
+            brut = re.sub(r"<[^>]+>", "", element.get("content", ""))
+            paragraphe = html.unescape(brut).strip()
+            if paragraphe:
+                paragraphes.append(paragraphe)
+    return "\n".join(paragraphes)
 
 
 class Telechargeur:
@@ -97,22 +160,26 @@ class Telechargeur:
         try:
             rep = self.get(url)
             resultat["url_finale"] = rep.url  # après d'éventuelles redirections
-            # On donne à trafilatura le HTML déjà téléchargé (c'est nous qui
-            # contrôlons le délai et le user-agent, pas trafilatura).
-            texte = trafilatura.extract(
-                rep.text,
-                url=rep.url,
-                include_comments=False,
-                include_tables=False,
-                favor_precision=True,  # mieux vaut un peu moins de texte que du bruit
-            )
-            resultat["texte"] = texte or ""
+            # 1) Pages Arc (Le360...) : le texte structuré fait foi.
+            texte = texte_depuis_fusion(rep.text)
+            if texte is None:
+                # 2) Cas général : trafilatura, sur le HTML déjà téléchargé
+                #    (c'est nous qui contrôlons le délai et le user-agent).
+                texte = trafilatura.extract(
+                    rep.text,
+                    url=rep.url,
+                    include_comments=False,
+                    include_tables=False,
+                    favor_precision=True,  # mieux vaut un peu moins de texte que du bruit
+                )
+            resultat["texte"] = (texte or "").strip()
             # Date lue dans les métadonnées de la page (secours si le flux n'en a pas).
             meta = trafilatura.extract_metadata(rep.text, default_url=rep.url)
             if meta is not None and meta.date:
                 resultat["date"] = meta.date  # chaîne "AAAA-MM-JJ"
-            if not resultat["texte"]:
-                resultat["erreur"] = "trafilatura n'a trouvé aucun texte"
+            # Texte vide, parasite ou paywall => échec (le texte est quand même
+            # renvoyé : on le garde en base pour pouvoir l'inspecter).
+            resultat["erreur"] = diagnostic_echec(resultat["texte"])
         except requests.RequestException as e:
             resultat["erreur"] = f"erreur HTTP : {e}"
         except Exception as e:  # sécurité : une page bizarre ne doit rien arrêter

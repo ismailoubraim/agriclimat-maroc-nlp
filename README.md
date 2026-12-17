@@ -89,6 +89,10 @@ python scripts/collecter.py --source agri     # seulement les flux dont le nom c
 
 # État du corpus : total, sources, dates, longueurs, textes vides, exemples
 python scripts/verifier_corpus.py
+
+# Ré-extraire uniquement les articles en échec (après une amélioration de fetch.py)
+python scripts/reextraire.py --simulation   # liste les articles ciblés
+python scripts/reextraire.py
 ```
 
 ### Collecte automatique (cron)
@@ -144,7 +148,8 @@ sujet sont conservés pour servir d'exemples négatifs au classifieur (module 2)
 | `url` | URL normalisée, **unique** |
 | `date_collecte` | date de collecte (UTC) |
 | `langue` | vide pour l'instant (rempli au module 1) |
-| `statut` | `brut`, ou `echec_extraction` si aucun texte n'a pu être extrait |
+| `statut` | `brut`, ou `echec_extraction` si le texte est vide ou inutilisable (texte parasite, paywall) |
+| `erreur_extraction` | raison de l'échec (`None` si tout va bien) |
 | `type_source` | `rss` ou `google_news` |
 | `requete` | mot-clé Google News à l'origine de l'article. **Ne jamais l'utiliser comme feature d'un classifieur** (fuite d'information). |
 | `resume_rss` | description fournie par le flux |

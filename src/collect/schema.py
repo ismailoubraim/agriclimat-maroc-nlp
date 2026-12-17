@@ -23,6 +23,7 @@ def nouvel_article(
     date_publication: datetime | None = None,
     requete: str | None = None,
     resume_rss: str = "",
+    erreur_extraction: str | None = None,
 ) -> dict:
     """
     Construit un document article prêt à être inséré.
@@ -32,7 +33,9 @@ def nouvel_article(
     - date_publication            : date donnée par le flux ou la page (peut être None)
     - date_collecte               : date à laquelle NOUS l'avons collecté (UTC)
     - langue                      : vide pour l'instant, rempli au module 1
-    - statut                      : "brut", ou "echec_extraction" si pas de texte
+    - statut                      : "brut", ou "echec_extraction" si le texte
+                                    est vide ou inutilisable (parasite, paywall)
+    - erreur_extraction           : raison de l'échec (None si tout va bien)
     - type_source                 : "rss" (flux d'un média) ou "google_news"
     - requete                     : mot-clé Google News ayant trouvé l'article
                                     (None pour les flux RSS des médias).
@@ -47,6 +50,9 @@ def nouvel_article(
                                     secours si l'extraction échoue)
     """
     texte = (texte or "").strip()
+    # Un texte vide est toujours un échec, même si aucune erreur n'a été signalée.
+    if not texte and not erreur_extraction:
+        erreur_extraction = "aucun texte extrait"
     return {
         "titre": (titre or "").strip(),
         "texte": texte,
@@ -55,7 +61,8 @@ def nouvel_article(
         "url": url,
         "date_collecte": datetime.now(timezone.utc),
         "langue": "",
-        "statut": STATUT_BRUT if texte else STATUT_ECHEC_EXTRACTION,
+        "statut": STATUT_ECHEC_EXTRACTION if erreur_extraction else STATUT_BRUT,
+        "erreur_extraction": erreur_extraction,
         "type_source": type_source,
         "requete": requete,
         "resume_rss": (resume_rss or "").strip(),

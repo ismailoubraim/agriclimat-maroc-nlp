@@ -84,6 +84,40 @@ accompagné d'un rapport rédigé à la fin à partir de ce journal.
   - `data/raw/cron.log` est écrasé à chaque exécution : il ne contient que la
     dernière, ce qui permet de repérer un plantage.
 
+### D10. Extraction : données structurées d'abord, puis détection des échecs
+- **Pages Arc** (Le360) : le texte est lu dans le JSON intégré
+  `Fusion.globalContent`. Ce bloc contient les paragraphes et les intertitres,
+  mais pas les encarts « Lire aussi » ni les publications Instagram intégrées.
+  trafilatura reste utilisé pour les autres sites.
+- **Justification** : la donnée structurée est exactement le corps de
+  l'article affiché par le site. Elle est plus fiable qu'une heuristique sur
+  le HTML. Vérifié sur un article qui marchait déjà : on obtient le même texte
+  que trafilatura (4 147 caractères).
+- **Un texte non vide n'est pas forcément valide.** `diagnostic_echec()`
+  reconnaît les textes vides, les textes parasites connus et les messages
+  « réservé aux abonnés ». Dans ces cas, le statut est `echec_extraction` et la
+  raison va dans `erreur_extraction`.
+- **Ré-extraction** : `scripts/reextraire.py` retélécharge seulement les
+  articles en échec. L'ancien texte est conservé dans
+  `texte_extraction_initiale`.
+
+### D11. Choix validés pour le module 1 (prétraitement)
+- Le texte brut (`texte`) n'est jamais modifié. Les résultats vont dans de
+  nouveaux champs du même document (`texte_propre`, `texte_normalise`,
+  `exclusion`…).
+- Un article écarté est marqué avec sa raison, jamais supprimé.
+- Seuil « texte trop court » : 300 caractères après nettoyage.
+- Nettoyage avant dédoublonnage, car les encarts « Lire aussi » de Médias24
+  créent de fausses similarités.
+- **Quasi-doublons** :
+  - critère : Jaccard des 5-grammes de mots d'au moins 0,5, ou inclusion d'au
+    moins 0,8, entre articles publiés à 3 jours d'écart au plus ;
+  - on garde le plus long, et à égalité le plus ancien ;
+  - l'article gardé reçoit la liste des autres publications (url et source).
+- Version normalisée (spaCy : lemmes, sans mots vides, `NUM`, unités
+  unifiées) uniquement pour TF-IDF et LDA.
+- Langue détectée avec `langdetect` (graine fixe).
+
 ---
 
 ## Avancement
@@ -166,3 +200,59 @@ accompagné d'un rapport rédigé à la fin à partir de ce journal.
   brèves réelles ou extraction incomplète ?
 - Penser au déséquilibre entre sources au moment de constituer le jeu
   d'annotation, par exemple en échantillonnant par source.
+
+### 2026-12-17 — Session 2 : analyse avant prétraitement et correctif Le360
+
+**Ce qui a été fait**
+- Dépôt git initialisé. Le `.gitignore` exclut `.venv`, le contenu de
+  `data/`, les journaux (`*.log*`) et les secrets. Premier commit `550baa0`
+  (état du module 0).
+- Analyse du corpus en lecture seule, pour préparer le module 1 (482
+  articles au moment de l'analyse).
+- Correctif du module 0 :
+  - `fetch.py` : lecture de `Fusion.globalContent` et `diagnostic_echec()` ;
+  - nouveau champ `erreur_extraction` ;
+  - nouveau script `scripts/reextraire.py`.
+
+**Résultats de l'analyse (482 articles)**
+- **Échecs non détectés : 30 articles Le360.**
+  - 26 ont le texte parasite `default-output-block.skip-main` mais le statut
+    `brut`. Il s'agit surtout de la rubrique sports.
+  - 4 caricatures ont pour texte le chapeau d'un autre article.
+- 2 articles Agrimaroc sont réservés aux abonnés, avec un titre brouillé.
+  Il y a aussi 1 page vide et 2 textes TelQuel tronqués.
+- Langues : 3 articles en anglais (TelQuel), aucun en arabe.
+- Aucun doublon exact réel. **Quasi-doublons : 21 groupes, 53 articles, soit
+  32 en trop.** Ce sont presque toujours des dépêches MAP reprises par La Vie
+  Éco, SNRTnews, LesEco, Challenge ou TelQuel.
+- Aucune balise HTML restante. **Boilerplate** :
+  - les blocs « à lire aussi » de Médias24 (8 articles) contiennent le chapeau
+    d'autres articles : c'est une contamination du texte ;
+  - « Lire aussi | … » chez Challenge (17 articles) ;
+  - « Articles en relation » chez SNRTnews ;
+  - « (Avec MAP) » ;
+  - les signatures de LesEco.
+
+**Résultats du correctif** (après la collecte de 19 h : 502 articles)
+- 34 articles ciblés et retéléchargés.
+- **27 articles Le360 réparés**, de 612 à 12 434 caractères.
+- Restent en échec, cette fois avec le bon statut : 4 caricatures Le360 (de
+  l'image seule, sans texte), 2 articles Agrimaroc réservés aux abonnés et 1
+  journal électronique d'Aujourd'hui le Maroc.
+- Corpus : 495 articles `brut` et 7 `echec_extraction`.
+  - Longueur moyenne : de 3 797 à **4 002 caractères**.
+  - Textes de moins de 300 caractères : de 32 à **2**.
+  - 31 articles gardent leur ancien texte dans `texte_extraction_initiale`.
+
+**Problèmes rencontrés et solutions**
+- trafilatura ne lit pas le corps des articles Le360 de certaines rubriques.
+  Le texte est pourtant présent dans les données JSON intégrées à la page :
+  on lit ces données (voir D10).
+- Avant le correctif, le statut ne dépendait que d'un texte non vide. Il
+  dépend maintenant d'un diagnostic du contenu.
+
+**Prochaines étapes**
+- Module 1 : nettoyage, filtres, langue, dédoublonnage, puis normalisation,
+  selon les choix de D11.
+- Un article Le360 est en espagnol (« Mundial 2030: ¡Señora Cristina
+  Cubero… »). Le filtre de langue devra l'écarter.

@@ -5,3 +5,8 @@
 À la fin de chaque session ou de chaque étape terminée, mets à jour
 reports/journal.md : nouvelle entrée datée dans Avancement, et ajout
 dans Décisions du projet si un nouveau choix technique a été fait.
+
+## Commits
+
+Faire un commit git à la fin de chaque étape validée par l'utilisateur
+(pas avant sa validation). Ne jamais commiter .env, data/ ni les journaux.
