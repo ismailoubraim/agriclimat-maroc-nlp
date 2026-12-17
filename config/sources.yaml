@@ -89,8 +89,11 @@ flux_rss:
 # -----------------------------------------------------------------------------
 # Google News RSS (recherche par mots-clés)
 # -----------------------------------------------------------------------------
-# DÉSACTIVÉ (actif: false). Les flux de recherche répondent bien (50 à 100
-# résultats par mot-clé), MAIS les liens sont du type
+# DÉSACTIVÉ (actif: false), pour deux raisons :
+# 1. robots.txt de news.google.com : « User-agent: * / Disallow: / ». Les flux
+#    /rss/... sont INTERDITS aux robots (vérifié le 2026-12-17). Le Telechargeur
+#    refuse donc ces URL, même si on passait actif: true.
+# 2. Les flux répondent (50 à 100 résultats par mot-clé), mais les liens sont du type
 #   https://news.google.com/rss/articles/CBMi...
 # et non l'URL de l'article. Depuis 2024, l'identifiant encodé ne contient plus
 # l'URL (c'est un jeton opaque), et la redirection passe par du JavaScript.
@@ -113,3 +116,65 @@ google_news:
     - stress hydrique Souss
     - agrumes Taroudant
     - primeurs Chtouka
+
+# -----------------------------------------------------------------------------
+# Archive (extension du module 0, journal D15-D16)
+# -----------------------------------------------------------------------------
+# Les URL des articles anciens viennent des PLANS DE SITE (sitemaps) des
+# médias, autorisés par leur robots.txt. Google News n'est PAS utilisé : son
+# robots.txt interdit ses flux aux robots.
+#  - archive ciblée   : URL dont le slug contient un des termes ci-dessous ;
+#  - archive aléatoire : URL sans terme, tirées au hasard dans les MÊMES sites
+#    et les MÊMES mois (1 pour 2 ciblées), contre le biais de date (D15).
+archive:
+  date_debut: "2020-01-01"
+  objectif_cible: 300
+  ratio_aleatoire: 0.5        # 1 article aléatoire pour 2 ciblés
+  graine: 42                  # tirage au hasard reproductible
+  # Termes cherchés dans le slug de l'URL (minuscules, sans accents, mots
+  # séparés par des espaces). Chaque mot est comparé au DÉBUT des mots du slug
+  # (« barrage » trouve « barrages », « irrig » trouve « irrigation » et
+  # « irriguee »). « Maroc » n'est pas exigé : les sources sont marocaines et
+  # le mot figure rarement dans les URL.
+  termes_url:
+    - barrage
+    - secheresse
+    - stress hydrique
+    - dessal                  # dessalement
+    - irrig                   # irrigation, irrigue...
+    - campagne agricole
+    - pluviometr              # pluviométrie
+    - nappe phreatique
+    - penurie eau             # « pénurie d'eau » (slug penurie-d-eau)
+    - penurie deau            # variante de slug penurie-deau
+    - eau potable
+    - ressources hydriques
+    - inondation
+    - agrume
+    - cheptel
+    - generation green
+    - ormva
+    - changement climatique
+  sites:
+    # Plans de site mensuels : un fichier par mois de publication.
+    - nom: LesEco
+      type: mensuel
+      modele: https://leseco.ma/sitemap-posttype-post.{aaaamm}.xml
+    - nom: Hespress FR
+      type: mensuel
+      modele: https://fr.hespress.com/sitemap-posttype-post.{aaaamm}.xml
+    # Index Yoast : liste de fichiers post-sitemapN.xml (date = lastmod).
+    - nom: Agrimaroc
+      type: yoast
+      index: https://www.agrimaroc.ma/sitemap_index.xml
+    # Le360 (plateforme Arc) : un plan de site par rubrique, paginé par 100,
+    # limité à 10 000 articles par rubrique (les grandes rubriques ne remontent
+    # qu'à 2023). Rubriques techniques ou institutionnelles exclues.
+    - nom: Le360
+      type: arc
+      modele: https://fr.le360.ma/arc/outboundfeeds/sitemap/category/{rubrique}/?size=100&from={debut}
+      rubriques: [politique, economie, societe, monde, sports, culture, medias,
+                  entreprise, technologie, tourisme, lifestyle, people, automobile,
+                  culture-art-de-vivre]
+    # Non activés pour l'instant (coût de lecture élevé, voir journal) :
+    #  Médias24 (2 477 fichiers), La Vie Éco (431 fichiers, Crawl-delay 10 s).

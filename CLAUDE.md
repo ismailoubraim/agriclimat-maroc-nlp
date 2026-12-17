@@ -8,6 +8,7 @@ dans Décisions du projet si un nouveau choix technique a été fait.
 
 ## Commits
 
-Commit et push (vers origin, GitHub) à la fin de chaque étape validée par
-l'utilisateur (pas avant sa validation). Ne jamais commiter .env, data/ ni
-les journaux.
+Ne jamais commiter ni pousser : l'utilisateur fait lui-même ses commits et
+ses push. À la fin d'une étape, indiquer simplement les fichiers modifiés.
+Si un message de commit est demandé : message simple, sans ligne
+« Co-Authored-By » ni mention de Claude.

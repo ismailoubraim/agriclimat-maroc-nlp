@@ -171,11 +171,11 @@ class Telechargeur:
         """
         Télécharge une page et extrait son texte principal.
 
-        Renvoie un dict {"texte", "date", "url_finale", "erreur"} ; ne lève
+        Renvoie un dict {"texte", "titre", "date", "url_finale", "erreur"} ; ne lève
         jamais d'exception : une erreur est renvoyée dans "erreur" pour que la
         collecte continue avec l'article suivant.
         """
-        resultat = {"texte": "", "date": None, "url_finale": url, "erreur": None}
+        resultat = {"texte": "", "titre": "", "date": None, "url_finale": url, "erreur": None}
         if not self.autorise(url):
             resultat["erreur"] = "interdit par robots.txt"
             return resultat
@@ -199,6 +199,8 @@ class Telechargeur:
             meta = trafilatura.extract_metadata(rep.text, default_url=rep.url)
             if meta is not None and meta.date:
                 resultat["date"] = meta.date  # chaîne "AAAA-MM-JJ"
+            if meta is not None and meta.title:
+                resultat["titre"] = meta.title  # utile quand on n'a pas de flux RSS (archive)
             # Texte vide, parasite ou paywall => échec (le texte est quand même
             # renvoyé : on le garde en base pour pouvoir l'inspecter).
             resultat["erreur"] = diagnostic_echec(resultat["texte"])

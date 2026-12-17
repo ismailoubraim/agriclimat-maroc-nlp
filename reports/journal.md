@@ -177,6 +177,24 @@ accompagné d'un rapport rédigé à la fin à partir de ce journal.
 - **Suivi** : les candidats sont stockés dans une collection MongoDB à part,
   avec un statut. On peut reprendre le processus et compter les pertes à
   chaque étape.
+- **Révision du 17/12/2026 (validée)** : le `robots.txt` de Google News
+  interdit ses flux aux robots. L'inventaire Google News est donc remplacé
+  par une **recherche de termes dans les URL (slugs) des plans de site**.
+  Il n'y a plus de correspondance titre ↔ URL à deviner, ni de collection
+  de candidats : la sélection est écrite dans
+  `data/raw/archive_selection.json`. Sites retenus : LesEco, Hespress FR,
+  Agrimaroc et Le360. Médias24 et La Vie Éco ne le sont pas, car leurs plans
+  de site coûtent trop cher à lire.
+- **Limites connues de l'archive** :
+  - **Le360 sans 2020-2021** (et peu d'articles en 2022) : son plan de site
+    s'arrête à 10 000 articles par rubrique.
+  - **Dates approximatives pour Agrimaroc et Le360** dans les plans de site :
+    `<lastmod>` est une date de modification. La sélection par mois s'appuie
+    sur cette date, mais la vraie date de publication est lue dans la page
+    lors de la collecte, et c'est elle qui est enregistrée.
+  - **Articles arabes d'Agrimaroc** : ce site publie aussi en arabe. Ces
+    articles sont écartés par le filtre de langue du module 1
+    (`langue_non_fr`).
 
 ### D13. Choix de mise en œuvre du module 1
 - **Champs ajoutés au même document** : `texte_propre`, `texte_normalise`,
@@ -212,6 +230,22 @@ accompagné d'un rapport rédigé à la fin à partir de ce journal.
   ces articles restent en `echec_extraction`.
 - **Utilité** : on pourra exclure ou pondérer ces textes partiels pour
   l'annotation, le résumé ou l'extraction de faits.
+
+### D17. Règles du guide d'annotation (pertinence)
+À reprendre dans le futur guide d'annotation (module 2).
+- **Définition (D12)** : un article est pertinent s'il traite de l'eau, du
+  climat ou de l'agriculture **au Maroc**.
+- **Règle 1 (étranger)** : un article sur l'eau, le climat ou l'agriculture
+  **à l'étranger** est **NON pertinent**, sauf s'il traite **explicitement
+  du Maroc** : comparaison avec le Maroc, impact sur le Maroc ou coopération
+  avec le Maroc.
+  - Exemples non pertinents : inondations à Kinshasa, barrage de la
+    Renaissance en Éthiopie, sécheresse en Espagne sans lien avec le Maroc.
+  - Exemples pertinents : sécheresse en Espagne et exportations marocaines
+    de fruits et légumes, coopération maroco-espagnole sur l'eau.
+- **Règle 2 (sens du mot)** *(proposée, à valider)* : on juge le sujet, pas les mots-clés. Par
+  exemple, les « barrages » d'une compétition de football ne sont pas
+  pertinents.
 
 ---
 
@@ -405,8 +439,12 @@ ou un barrage de la région.
 
 **Google News RSS** (10 mots-clés)
 - **Les flux fonctionnent** : HTTP 200 et de 18 à 100 résultats par mot-clé,
-  soit 444 résultats uniques. Le `robots.txt` de Google News n'interdit pas
-  les flux RSS.
+  soit 444 résultats uniques. ~~Le `robots.txt` de Google News n'interdit pas les flux RSS.~~
+  **Erreur corrigée le 17/12/2026** : ce `robots.txt` contient
+  `User-agent: *` puis `Disallow: /`. **Tous les chemins `/rss/…` sont
+  interdits aux robots**, y compris la recherche. Mon contrôle ne cherchait
+  que les règles contenant « rss » et a manqué ce `Disallow: /` général.
+  Voir l'entrée « Archive : Google News interdit par robots.txt ».
 - **Les liens ne sont toujours pas décodables.** Le contenu en base64 est un
   jeton opaque (`AU_yqL…`), et la redirection reste sur une page JavaScript.
   Le flux reste donc désactivé.
@@ -559,3 +597,150 @@ l'utilisateur)
 **Résultat**
 - Deux requêtes vers La Vie Éco prennent maintenant 20,1 s : 10 s après
   `robots.txt`, puis 10 s entre les deux pages. Médias24 reste à 2 s.
+
+### 2026-12-17 — Archive : Google News interdit par robots.txt (plan suspendu)
+
+**Constat**
+- `robots.txt` de news.google.com : `User-agent: *` puis `Disallow: /`, avec
+  seulement l'accueil, `/topics/`, `/publications/`, `/stories/` et `/about`
+  autorisés. Tous les flux `/rss/…`, y compris la recherche, sont **interdits
+  aux robots**.
+- L'erreur a été détectée grâce au correctif de l'étape 0 : `get()` vérifie
+  maintenant `robots.txt` pour **chaque** requête, et il a refusé la
+  recherche Google News.
+- Ce qui a été fait jusqu'ici en dehors de cette règle :
+  - le module 0 avait testé les flux Google News ;
+  - les sessions 1 et 2 les avaient analysés : environ 30 requêtes au total,
+    sans rien collecter en base.
+- Désormais, le `Telechargeur` refuse ces URL, et `test_feeds.py` les
+  affichera en échec (KO).
+- L'étape 1 du plan D16 (inventaire Google News) **n'est pas réalisable dans
+  les règles**, et elle n'a pas été lancée.
+
+**Alternative étudiée : les mots-clés dans les URL des plans de site**
+- Les URL des 6 sources contiennent le titre de l'article sous forme de slug.
+  On peut donc chercher les mots-clés (`barrage`, `secheresse`,
+  `dessalement`…) directement dans les URL des plans de site autorisés, sans
+  Google News et sans correspondance titre ↔ URL à deviner.
+- Coût d'une première lecture des plans de site de 2020 à 2026, avec le
+  délai de chaque site (mis en cache ensuite) :
+
+| Site | Organisation des plans de site | Estimation |
+|---|---|---|
+| LesEco | mensuels, environ 640 URL par mois | 84 fichiers, environ 3 min |
+| Hespress FR | mensuels | 84 fichiers, environ 3 min |
+| Agrimaroc | 79 fichiers de 200 URL, du plus récent au plus ancien | environ 3 min |
+| Le360 | par rubrique, paginés, profondeur limitée | à mesurer |
+| Médias24 | 2 477 fichiers de 50 URL, classés par date de modification (la date de publication est dans l'URL) | environ 80 min |
+| La Vie Éco | 431 fichiers de 200 URL, `Crawl-delay` de 10 s | environ 70 min |
+
+- En attente de la décision de l'utilisateur.
+
+### 2026-12-17 — Archive : simulation sur les plans de site
+
+**Ce qui a été fait**
+- `src/collect/archive.py` :
+  - lecture des plans de site avec cache dans `data/raw/sitemaps/` ;
+  - trois types de plans de site : mensuel, Yoast, Arc ;
+  - recherche des termes dans le slug ;
+  - sélection des articles.
+- `scripts/archiver.py` : mode `--simulation` (sélection écrite dans
+  `data/raw/archive_selection.json`) et mode collecte. `extraire_article()`
+  renvoie maintenant aussi le titre de la page.
+- Section `archive` ajoutée à `config/sources.yaml` : 18 termes de slug, 4
+  sites, période du 01/2020 au 11/2026, objectif de 300 articles et ratio
+  de 0,5.
+- Simulation en environ 35 minutes, sans aucune erreur. Rien n'a été écrit
+  dans MongoDB.
+
+**Résultats**
+- URL lues : 217 567 au total.
+  - LesEco 46 912, Hespress 99 018, Agrimaroc 10 244, Le360 61 393.
+  - Le360 ne remonte presque pas avant 2023 : sa pagination est limitée à
+    10 000 articles par rubrique.
+- Candidates ciblées (au moins un terme dans le slug) : 3 387.
+  - Hespress 1 016, Agrimaroc 902, Le360 866, LesEco 603.
+  - Termes les plus fréquents : barrage (809), inondation (402),
+    sécheresse (376), agrume (338), dessalement (283).
+- Sélection : 300 articles ciblés et 150 aléatoires, répartis de 2020 à 2026.
+  Chaque article aléatoire a été tiré dans le même site et le même mois
+  qu'un article ciblé, sans aucun repli sur l'année.
+- **Vérification manuelle de 30 URL ciblées**, jugées sur le slug :
+  - 24 pertinentes selon D12 ;
+  - 2 limites : une caricature (« L'œil de Gueddar »), qui donnera
+    probablement un échec d'extraction, et un article technique sur le jus
+    d'agrumes ;
+  - 4 hors sujet : 3 hors du Maroc (inondations à Kinshasa, sécheresse en
+    Espagne, barrage de la Renaissance) et 1 faux sens (« barrages » de la
+    Coupe du monde, en football).
+  - Précision estimée : environ 80 à 87 %. Les erreurs sont acceptables, car
+    l'annotation reste manuelle (D15). Elles feront même de bons exemples
+    négatifs difficiles.
+
+**Limites constatées**
+- **Dates d'Agrimaroc et de Le360** : leur `<lastmod>` est une date de
+  modification. Agrimaroc a rafraîchi beaucoup d'anciens articles en
+  2026-11, d'où 477 candidates « 2026 ». La vraie date de publication sera
+  lue dans la page lors de la collecte.
+- Agrimaroc publie aussi en arabe (slugs encodés `%d8…`). Ces articles
+  seront écartés par le filtre de langue du module 1.
+
+### 2026-12-17 — Archive : collecte réelle et prétraitement
+
+**Ce qui a été fait**
+- `archiver.py` sur les 450 URL sélectionnées (environ 20 minutes), puis
+  `pretraiter.py`.
+
+**Résultats par type_source** (après prétraitement)
+
+| | Total | Gardés | Écartés | Échecs d'extraction |
+|---|---:|---:|---:|---:|
+| rss | 521 | 471 | 43 | 7 |
+| archive_ciblee | 300 | 288 | 4 | 8 |
+| archive_aleatoire | 150 | 138 | 8 | 4 |
+| **Corpus** | **971** | **897** | **55** | **19** |
+
+- **Raisons des écarts** :
+  - rss : 38 quasi-doublons, 2 doublons exacts, 3 articles non français ;
+  - archive ciblée : 3 textes trop courts (des caricatures de Le360), 1
+    quasi-doublon ;
+  - archive aléatoire : 7 articles en arabe (Agrimaroc), 1 texte trop court.
+- **Échecs de l'archive** (12) :
+  - 5 erreurs réseau passagères (connexion coupée), à retenter avec
+    `reextraire.py` ;
+  - 5 caricatures de Le360 (de l'image seule) ;
+  - 2 articles Agrimaroc réservés aux abonnés.
+- **Répartition par vraie année de publication** (articles gardés, aucune
+  date manquante) :
+
+| Année | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| ciblée | 40 | 45 | 41 | 42 | 39 | 42 | 29 |
+| aléatoire | 18 | 19 | 22 | 18 | 20 | 19 | 16 |
+
+  Le rapport d'environ 2 ciblés pour 1 aléatoire est respecté **chaque
+  année**, ce qui atteint l'objectif de D15 : la date ne permet pas de
+  deviner le type d'article.
+- **Par site** (articles gardés, ciblés et aléatoires) : Hespress 95 + 46,
+  Agrimaroc 82 + 35, Le360 57 + 33, LesEco 54 + 24.
+- **Précision des dates des plans de site**, comparées à la vraie date de
+  publication :
+  - LesEco, Hespress et Le360 : 100 % dans le même mois ;
+  - Agrimaroc : 101 sur 126 dans le même mois, mais **22 avec plus de 12
+    mois d'écart**, car le `lastmod` est une date de modification. C'est la
+    vraie date qui est enregistrée.
+- **Corpus total** : 897 articles prétraités, avec un vocabulaire de 16 498
+  lemmes. « eau », « barrage » et « agricole » entrent maintenant dans les
+  lemmes les plus fréquents.
+
+**Problèmes rencontrés**
+- Une coupure réseau a rendu le `robots.txt` de Le360 momentanément
+  illisible. Le code continue dans ce cas, ce qui est une convention
+  courante. Le `robots.txt` de Le360 n'interdit que `/recherche`, donc il n'y
+  a pas eu d'impact. Une amélioration possible serait de réessayer plus tard
+  plutôt que de continuer.
+
+**Prochaines étapes**
+- Retenter les 5 erreurs réseau (`python scripts/reextraire.py`).
+- Module 2 : script d'export pour l'annotation, guide d'annotation (D17),
+  annotation, puis baseline TF-IDF + régression logistique.
