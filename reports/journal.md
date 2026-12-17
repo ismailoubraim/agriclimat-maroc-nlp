@@ -106,17 +106,43 @@ accompagné d'un rapport rédigé à la fin à partir de ce journal.
   nouveaux champs du même document (`texte_propre`, `texte_normalise`,
   `exclusion`…).
 - Un article écarté est marqué avec sa raison, jamais supprimé.
-- Seuil « texte trop court » : 300 caractères après nettoyage.
+- Seuil « texte trop court » : **150 caractères** après nettoyage. Le filtre
+  paywall reste actif indépendamment de la longueur.
 - Nettoyage avant dédoublonnage, car les encarts « Lire aussi » de Médias24
   créent de fausses similarités.
 - **Quasi-doublons** :
   - critère : Jaccard des 5-grammes de mots d'au moins 0,5, ou inclusion d'au
     moins 0,8, entre articles publiés à 3 jours d'écart au plus ;
-  - on garde le plus long, et à égalité le plus ancien ;
-  - l'article gardé reçoit la liste des autres publications (url et source).
+  - on garde **le plus ancien** (date de publication), souvent la dépêche
+    MAP d'origine ;
+  - l'article gardé reçoit un champ `reprises` qui liste les autres
+    publications (`source`, `url`).
 - Version normalisée (spaCy : lemmes, sans mots vides, `NUM`, unités
   unifiées) uniquement pour TF-IDF et LDA.
 - Langue détectée avec `langdetect` (graine fixe).
+- *Révision du 17/12/2026* : les choix initiaux (seuil de 300 caractères,
+  quasi-doublon le plus long gardé) ont été remplacés par les valeurs
+  ci-dessus avant le début du module 1.
+
+### D12. Redéfinition de la pertinence (décidée le 17/12/2026)
+- **Pertinent** = « l'article traite de l'eau, du climat ou de l'agriculture
+  **au Maroc** ».
+- **Justification** : le comptage de la session 2 donne environ 10 %
+  d'articles du thème au niveau Maroc (52 centrés sur 495), contre environ 1 %
+  au niveau Souss (6 sur 495). Avec une définition limitée au Souss, il n'y
+  aurait pas assez d'exemples positifs pour entraîner un classifieur.
+- **Le Souss devient un filtre géographique**, appliqué au module 4 (NER) à
+  partir des lieux détectés, et une vue dédiée dans le dashboard.
+
+### Étape prévue : extension du module 0, « archive ciblée »
+- **Quand** : après le module 1, avant l'annotation.
+- **Quoi** : récupérer des articles pertinents anciens à partir des titres,
+  sources et dates trouvés par Google News, **directement sur les sites
+  d'origine** (plan de site / sitemap), en respectant `robots.txt`. On ne
+  décode pas les liens Google.
+- Ces articles auront `type_source = "archive_ciblee"`.
+- **Pourquoi** : enrichir les exemples positifs du module 2. Environ 59 % des
+  résultats Google News viennent de nos propres sources.
 
 ---
 
@@ -256,3 +282,75 @@ accompagné d'un rapport rédigé à la fin à partir de ce journal.
   selon les choix de D11.
 - Un article Le360 est en espagnol (« Mundial 2030: ¡Señora Cristina
   Cubero… »). Le filtre de langue devra l'écarter.
+
+### 2026-12-17 — Session 2 (suite) : pertinence par mots-clés et état de Google News
+
+**Ce qui a été fait**
+- Commit du correctif Le360 (`fc1cd48`). Une règle de commit à la fin de
+  chaque étape validée a été ajoutée dans `CLAUDE.md`.
+- D11 révisée : seuil de 150 caractères ; on garde le quasi-doublon le plus
+  ancien, avec un champ `reprises`.
+- Comptage des articles potentiellement pertinents par mots-clés : une
+  analyse ponctuelle, sans fichier ajouté au projet.
+- Nouveau test de Google News RSS.
+
+**Comptage par mots-clés** (495 articles `brut`, titre et texte)
+
+Deux niveaux de comptage :
+- « mention » : le mot apparaît au moins une fois ;
+- « centré » : le mot est dans le titre, ou apparaît au moins 3 fois.
+
+Le niveau Souss demande en plus un terme régional : Souss, Massa, Agadir,
+Chtouka, Taroudant, Tiznit, Inezgane, Aït Melloul, Tata, Biougra, Oulad Teima,
+ou un barrage de la région.
+
+| Thème | Maroc mention | Maroc centré | Souss mention | Souss centré |
+|---|---:|---:|---:|---:|
+| eau (ressource, hydrique) | 30 | 13 | 5 | 4 |
+| barrage | 5 | 1 | 0 | 0 |
+| sécheresse | 8 | 0 | 2 | 0 |
+| pluie / précipitations | 15 | 10 | 5 | 2 |
+| irrigation | 3 | 1 | 3 | 1 |
+| dessalement | 7 | 1 | 3 | 1 |
+| nappe / eaux souterraines | 1 | 0 | 0 | 0 |
+| agriculture (dont agrumes, élevage, récoltes) | 69 | 31 | 7 | 1 |
+| climat | 35 | 3 | 2 | 0 |
+| **Au moins un thème** | **122** | **52** | **14** | **6** |
+
+- 30 articles citent la région, quel que soit le sujet.
+- Les 6 articles « Souss centré » :
+  - 2 bulletins météo nationaux (Le360) ;
+  - l'introduction en Bourse de Watec (dessalement) ;
+  - la sécurité hydrique dans le Souss-Massa (La Vie Éco) ;
+  - l'eau potable à Tiznit (Aujourd'hui le Maroc) ;
+  - l'eau et la clémentine (Agrimaroc).
+- **Conclusion** : les flux généralistes donnent environ 10 % d'articles du
+  thème au niveau Maroc, et **environ 1 % au niveau Souss**. Pour le
+  classifieur (module 2), il faudra beaucoup plus d'exemples positifs que ce
+  que la collecte quotidienne apporte.
+- **Limites** :
+  - « eau » et « agriculture » ratissent large (Bourse, export, Aïd) ;
+  - les blocs « à lire aussi » de Médias24 n'étaient pas encore nettoyés ;
+  - les reprises (quasi-doublons) sont comptées plusieurs fois.
+
+**Google News RSS** (10 mots-clés)
+- **Les flux fonctionnent** : HTTP 200 et de 18 à 100 résultats par mot-clé,
+  soit 444 résultats uniques. Le `robots.txt` de Google News n'interdit pas
+  les flux RSS.
+- **Les liens ne sont toujours pas décodables.** Le contenu en base64 est un
+  jeton opaque (`AU_yqL…`), et la redirection reste sur une page JavaScript.
+  Le flux reste donc désactivé.
+- **Ce sont surtout des archives** : 172 résultats datent de 2026, mais
+  environ 25 seulement des 30 derniers jours ; les autres remontent de 2008
+  à 2025.
+- **Environ 59 % viennent de nos propres sources** (262 sur 444 : Le360 91,
+  LesEco 38, Médias24 32, Agrimaroc 27, La Vie Éco 26, TelQuel 22,
+  Hespress 20). Les autres viennent de Le Matin (25), Le Desk, L'Opinion,
+  H24info, Atalayar, Jeune Afrique…
+- Aucun de ces 444 titres n'est dans notre corpus : nos flux ne remontent
+  que quelques jours en arrière.
+- **Piste à décider** : Google News donne le titre, la source et la date
+  d'articles pertinents anciens. On pourrait les retrouver directement sur le
+  site du média d'origine, par exemple via son plan de site (sitemap), plutôt
+  qu'en décodant le lien Google. Cela fournirait des exemples positifs pour
+  le module 2.
