@@ -15,7 +15,7 @@ thèmes et les résumés. Le projet ne comporte ni chatbot ni RAG.
 |---|--------|---------|------|
 | 0 | Constitution du corpus (RSS → texte complet → MongoDB) | `src/collect/` | ✅ fait |
 | 1 | Prétraitement (langue, nettoyage, segmentation, tokenisation, lemmatisation, mots vides, normalisation nombres/unités, statistiques) | `src/preprocessing/` | ✅ fait |
-| 2 | Classification de pertinence (TF-IDF + régression logistique, puis CamemBERT) | `src/classification/` | à faire |
+| 2 | Classification de pertinence (TF-IDF + régression logistique, puis CamemBERT) | `src/classification/` | en cours (annotation) |
 | 3 | Classification du type d'événement | `src/classification/` | à faire |
 | 4 | NER (génériques + BARRAGE, CULTURE, ORGANISME, QUANTITE) | `src/ner/` | à faire |
 | 5 | Extraction de faits structurés (barrage, indicateur, valeur, date) | `src/extraction/` | à faire |
@@ -90,7 +90,9 @@ python scripts/collecter.py --source agri     # seulement les flux dont le nom c
 # État du corpus : total, sources, dates, longueurs, textes vides, exemples
 python scripts/verifier_corpus.py
 
-# Ré-extraire uniquement les articles en échec (après une amélioration de fetch.py)
+# Ré-extraire uniquement les articles en échec (rss et archive : erreur réseau,
+# robots.txt illisible, amélioration de fetch.py...). Complète aussi un titre
+# ou une date manquants.
 python scripts/reextraire.py --simulation   # liste les articles ciblés
 python scripts/reextraire.py
 ```
@@ -134,7 +136,10 @@ Les deux fichiers de journal :
    **index unique sur `url`** garantit l'absence de doublons.
 
 Politesse envers les sites : user-agent explicite, délai de 2 s entre deux
-requêtes vers un même site, respect de `robots.txt`, timeout. Une erreur sur un
+requêtes vers un même site (ou le `Crawl-delay` de `robots.txt` s'il est plus
+long), respect de `robots.txt`, timeout. Si `robots.txt` est illisible (coupure
+réseau, erreur serveur), la page n'est pas téléchargée : l'article passe en
+`echec_extraction` et sera retenté par `scripts/reextraire.py`. Une erreur sur un
 flux ou un article est journalisée (`data/raw/collecte.log`) et n'arrête pas la
 collecte.
 
@@ -203,6 +208,47 @@ Les règles de nettoyage propres à chaque média sont dans
 `src/preprocessing/nettoyage.py` (dictionnaire `REGLES_SOURCES`). Après une
 modification des règles, augmente `VERSION` dans `scripts/pretraiter.py` : le
 script retraitera alors tout le corpus.
+
+## Module 2 : classification de pertinence
+
+**Guide d'annotation** : [docs/guide_annotation.md](docs/guide_annotation.md).
+Il définit un article pertinent (eau, climat ou agriculture **au Maroc**),
+les règles pour les cas limites et la procédure. Sa version est enregistrée
+avec chaque étiquette ; toute nouvelle règle passe par une nouvelle version
+du guide.
+
+**Jeux de données** (champ `split` des articles gardés, tirage fixe avec la
+graine 42) :
+
+```bash
+python scripts/creer_splits.py --simulation   # affiche la répartition
+python scripts/creer_splits.py                # écrit le champ "split" (une seule fois)
+```
+
+| split | contenu |
+|---|---|
+| `test` | 120 articles rss tirés au hasard, jamais d'archive |
+| `train` / `validation` | tous les articles d'archive gardés + 100 articles rss, 80 % / 20 % par type de source |
+
+Le script ne modifie jamais des splits existants. Les articles collectés
+ensuite n'ont pas de split.
+
+**Interface d'annotation** :
+
+```bash
+streamlit run scripts/annoter.py
+```
+
+- Elle affiche le titre et le début du texte (« Lire la suite » pour le
+  reste), mais **jamais la source, le type de source, l'URL ni la date**.
+- Trois boutons : Pertinent, Non pertinent, À revoir, plus une note
+  facultative.
+- L'ordre est aléatoire mais fixe, et on reprend là où l'on s'est arrêté.
+- Le mode « Trancher les À revoir » (barre latérale) sert à décider des
+  cas laissés en suspens.
+
+Chaque étiquette est enregistrée dans l'article, champ `annotation` :
+`etiquette`, `note`, `date`, `version_guide`.
 
 ## Utilisation sur Google Colab
 

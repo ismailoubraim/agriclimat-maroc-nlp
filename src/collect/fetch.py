@@ -9,6 +9,9 @@ Règles de politesse appliquées :
 4. Timeout : on n'attend pas indéfiniment une page qui ne répond pas.
 5. Crawl-delay : si robots.txt demande un délai plus long que le nôtre (ex.
    La Vie Éco : 10 s), c'est le sien qui s'applique.
+6. robots.txt illisible (coupure réseau, erreur 5xx du serveur) : on ne
+   télécharge PAS la page, faute de savoir si elle est autorisée. L'échec
+   n'est pas mémorisé : robots.txt sera relu au prochain essai.
 Toutes les requêtes passent par Telechargeur.get(), qui applique ces règles :
 aucune requête ne peut les oublier.
 
@@ -27,6 +30,15 @@ from urllib.robotparser import RobotFileParser
 
 import requests
 import trafilatura
+
+
+class RobotsIllisible(requests.RequestException):
+    """
+    robots.txt n'a pas pu être lu : on ne sait pas si la page est autorisée.
+
+    Sous-classe de RequestException : le code qui gère déjà les erreurs
+    réseau (flux, plans de site) la traite donc comme une erreur passagère.
+    """
 
 from src.collect.urls import domaine
 
@@ -127,7 +139,10 @@ class Telechargeur:
         self._derniere_requete[dom] = time.monotonic()
 
     def autorise(self, url: str) -> bool:
-        """Vrai si robots.txt autorise notre user-agent à lire cette URL."""
+        """
+        Vrai si robots.txt autorise notre user-agent à lire cette URL.
+        Lève RobotsIllisible si robots.txt n'a pas pu être lu.
+        """
         parties = urlsplit(url)
         dom = parties.netloc.lower()
         if dom not in self._robots:
@@ -136,19 +151,24 @@ class Telechargeur:
             try:
                 self._attendre(url_robots)
                 rep = self.session.get(url_robots, timeout=self.timeout)
-                if rep.status_code >= 400:
-                    # Pas de robots.txt (404...) => tout est autorisé par convention.
-                    parseur = None
-                else:
-                    parseur.parse(rep.text.splitlines())
-                    # Crawl-delay applicable à notre user-agent (sinon au groupe "*").
-                    crawl = parseur.crawl_delay(self.user_agent)
-                    if crawl:
-                        self._crawl_delay[dom] = float(crawl)
-                        log.info("%s : Crawl-delay de %s s respecté", dom, crawl)
             except requests.RequestException as e:
-                log.warning("robots.txt illisible pour %s (%s) : on continue", dom, e)
+                # Rien n'est mémorisé dans self._robots : on réessaiera au
+                # prochain appel (prochaine page, ou prochaine exécution).
+                raise RobotsIllisible(f"robots.txt illisible pour {dom} ({e})") from e
+            if rep.status_code >= 500:
+                # Serveur en panne : même règle que la norme RFC 9309, on
+                # considère que tout est interdit tant qu'on ne peut pas lire.
+                raise RobotsIllisible(f"robots.txt illisible pour {dom} (HTTP {rep.status_code})")
+            if rep.status_code >= 400:
+                # Pas de robots.txt (404...) => tout est autorisé par convention.
                 parseur = None
+            else:
+                parseur.parse(rep.text.splitlines())
+                # Crawl-delay applicable à notre user-agent (sinon au groupe "*").
+                crawl = parseur.crawl_delay(self.user_agent)
+                if crawl:
+                    self._crawl_delay[dom] = float(crawl)
+                    log.info("%s : Crawl-delay de %s s respecté", dom, crawl)
             self._robots[dom] = parseur
         parseur = self._robots[dom]
         return True if parseur is None else parseur.can_fetch(self.user_agent, url)
@@ -157,8 +177,8 @@ class Telechargeur:
     def get(self, url: str) -> requests.Response:
         """
         GET poli : robots.txt (autorisation + Crawl-delay), délai, timeout.
-        Lève PermissionError si robots.txt interdit l'URL, et une exception
-        requests en cas d'erreur HTTP.
+        Lève PermissionError si robots.txt interdit l'URL, RobotsIllisible
+        s'il n'a pas pu être lu, et une exception requests en cas d'erreur HTTP.
         """
         if not self.autorise(url):  # charge aussi le Crawl-delay du domaine
             raise PermissionError(f"interdit par robots.txt : {url}")
@@ -176,11 +196,8 @@ class Telechargeur:
         collecte continue avec l'article suivant.
         """
         resultat = {"texte": "", "titre": "", "date": None, "url_finale": url, "erreur": None}
-        if not self.autorise(url):
-            resultat["erreur"] = "interdit par robots.txt"
-            return resultat
         try:
-            rep = self.get(url)
+            rep = self.get(url)  # vérifie robots.txt avant de télécharger
             resultat["url_finale"] = rep.url  # après d'éventuelles redirections
             # 1) Pages Arc (Le360...) : le texte structuré fait foi.
             texte = texte_depuis_fusion(rep.text)
@@ -204,6 +221,12 @@ class Telechargeur:
             # Texte vide, parasite ou paywall => échec (le texte est quand même
             # renvoyé : on le garde en base pour pouvoir l'inspecter).
             resultat["erreur"] = diagnostic_echec(resultat["texte"])
+        except PermissionError:
+            resultat["erreur"] = "interdit par robots.txt"
+        except RobotsIllisible as e:
+            # Page non téléchargée : statut echec_extraction, à retenter plus
+            # tard avec scripts/reextraire.py.
+            resultat["erreur"] = f"{e} : page non téléchargée, à réessayer"
         except requests.RequestException as e:
             resultat["erreur"] = f"erreur HTTP : {e}"
         except Exception as e:  # sécurité : une page bizarre ne doit rien arrêter

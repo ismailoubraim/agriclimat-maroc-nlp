@@ -14,5 +14,8 @@ spacy>=3.8,<3.9       # tokenisation, lemmatisation
 #   python -m spacy download fr_core_news_sm
 fr_core_news_sm @ https://github.com/explosion/spacy-models/releases/download/fr_core_news_sm-3.8.0/fr_core_news_sm-3.8.0-py3-none-any.whl
 
-# Les dépendances des modules suivants (scikit-learn, transformers,
-# streamlit...) seront ajoutées au fur et à mesure.
+# --- Module 2 : annotation (et plus tard le tableau de bord) ---
+streamlit>=1.40       # interface d'annotation (scripts/annoter.py)
+
+# Les dépendances des modules suivants (scikit-learn, transformers...)
+# seront ajoutées au fur et à mesure.

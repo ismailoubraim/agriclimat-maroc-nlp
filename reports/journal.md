@@ -232,7 +232,10 @@ accompagné d'un rapport rédigé à la fin à partir de ce journal.
   l'annotation, le résumé ou l'extraction de faits.
 
 ### D17. Règles du guide d'annotation (pertinence)
-À reprendre dans le futur guide d'annotation (module 2).
+Reprises dans le guide d'annotation **`docs/guide_annotation.md`** (version
+1.0 du 17/12/2026), qui fait référence. Le guide ajoute les règles 3 à 9
+(météo, prix, entreprises, énergie, agroalimentaire, sport et tourisme,
+textes incomplets) et la procédure d'annotation.
 - **Définition (D12)** : un article est pertinent s'il traite de l'eau, du
   climat ou de l'agriculture **au Maroc**.
 - **Règle 1 (étranger)** : un article sur l'eau, le climat ou l'agriculture
@@ -243,9 +246,61 @@ accompagné d'un rapport rédigé à la fin à partir de ce journal.
     Renaissance en Éthiopie, sécheresse en Espagne sans lien avec le Maroc.
   - Exemples pertinents : sécheresse en Espagne et exportations marocaines
     de fruits et légumes, coopération maroco-espagnole sur l'eau.
-- **Règle 2 (sens du mot)** *(proposée, à valider)* : on juge le sujet, pas les mots-clés. Par
-  exemple, les « barrages » d'une compétition de football ne sont pas
-  pertinents.
+- **Règle 2 (sens du mot)** *(validée le 17/12/2026)* : on juge le sujet,
+  pas les mots-clés. Sens figurés et homonymes sont non pertinents : les
+  « barrages » d'une compétition de football, le « climat des affaires »…
+
+### D18. Jeux train / validation / test (module 2)
+- Champ **`split`** dans MongoDB, sur les articles gardés uniquement
+  (`statut: pretraite`), créé par `scripts/creer_splits.py`, graine 42.
+- **test** : 120 articles **rss** tirés au hasard, **jamais d'archive**
+  (D15). Le test doit ressembler au flux réel que le modèle classera chaque
+  jour, où les articles pertinents sont minoritaires.
+- **train / validation** : tous les articles d'archive gardés + 100
+  articles rss différents de ceux du test. Validation = 20 %, tirée dans
+  chaque type_source séparément (même proportion de rss, ciblés et
+  aléatoires dans les deux jeux).
+- Les splits sont fixés **avant l'annotation** et ne sont jamais refaits :
+  les refaire après avoir vu les étiquettes fausserait l'évaluation.
+- Les quasi-doublons ont déjà été écartés au module 1 : une même dépêche ne
+  peut pas se retrouver à la fois dans le train et dans le test.
+
+### D19. robots.txt illisible : on ne télécharge pas
+- Avant : si `robots.txt` ne pouvait pas être lu, la collecte continuait.
+- Maintenant : en cas d'erreur réseau ou d'erreur serveur (5xx), la page
+  **n'est pas téléchargée**, faute de savoir si elle est autorisée. C'est la
+  règle de la norme RFC 9309 pour les erreurs serveur. Un 404 reste « tout
+  est autorisé ».
+- L'échec n'est pas mémorisé : `robots.txt` est relu à la page suivante.
+  L'article passe en `echec_extraction` et `scripts/reextraire.py` le
+  retentera.
+- `reextraire.py` couvre désormais tous les types de source (il ne visait
+  que les articles rss) et complète un titre ou une date de publication
+  manquants.
+
+### D20. Interface d'annotation (Streamlit)
+- `streamlit run scripts/annoter.py`. Elle porte sur les 651 articles qui
+  ont un `split`.
+- **Aucun indice sur l'origine** : la source, le type de source, l'URL et
+  la date ne sont jamais affichés, et ne sont même pas lus pour
+  l'affichage. L'URL révèle le site, et la date distingue l'archive du flux
+  récent (D15).
+- **Ordre aléatoire mais fixe** : tri sur md5(graine 42 + identifiant).
+  L'ordre mélange tous les splits et types de source.
+- **Reprise** : on ouvre le premier article non annoté dans cet ordre.
+  MongoDB est la seule mémoire, rien n'est stocké ailleurs.
+- **Affichage** : le titre et environ 1 500 caractères de `texte_propre`
+  (2 à 3 paragraphes, comme le demande le guide), coupés en fin de
+  paragraphe. La suite est dans un bloc « Lire la suite ».
+- **Stockage** : champ `annotation` {etiquette (`pertinent`,
+  `non_pertinent`, `a_revoir`), note, date, version_guide}. La version est
+  lue dans `docs/guide_annotation.md`. Une étiquette corrigée garde
+  l'ancienne dans `annotations_precedentes`.
+- **Deux modes** : « Annoter », avec un bouton « Article précédent » pour
+  corriger, et « Trancher les À revoir ». Ce second mode montre la note et
+  propose seulement pertinent ou non pertinent, pour décider vraiment.
+- **Compteurs** : l'avancement global et le nombre d'articles par
+  étiquette. Pas de détail par split, qui dirait où l'on se trouve.
 
 ---
 
@@ -744,3 +799,66 @@ l'utilisateur)
 - Retenter les 5 erreurs réseau (`python scripts/reextraire.py`).
 - Module 2 : script d'export pour l'annotation, guide d'annotation (D17),
   annotation, puis baseline TF-IDF + régression logistique.
+
+### 2026-12-17 — Module 2 : préparation de l'annotation
+
+**Ce qui a été fait**
+- **Guide d'annotation** ajouté dans `docs/guide_annotation.md` (version
+  1.0). La règle 2 de D17 (le sujet, pas le mot-clé) est validée. Le guide
+  est cité dans D17 et dans le README.
+- **robots.txt illisible** (D19) : la page n'est plus téléchargée, et
+  robots.txt sera relu au prochain essai. Testé dans trois cas : domaine
+  injoignable et réponse 503 (page refusée, rien mémorisé), Médias24
+  (autorisé, mémorisé).
+- **Ré-extraction** (`reextraire.py`, désormais aussi sur l'archive) :
+  23 articles ciblés, 9 réparés.
+  - Les **5 erreurs réseau de l'archive sont réparées** et gardées après
+    prétraitement, avec leur titre et leur vraie date complétés depuis la
+    page (Le360 ×2, Agrimaroc, Hespress, LesEco).
+  - 14 restent en échec, et c'est normal : 9 caricatures Le360 (image
+    seule), 4 articles Agrimaroc réservés aux abonnés, 1 « journal électronique »
+    d'Aujourd'hui le Maroc (page sans texte).
+  - Le360 sert le même texte pour deux articles différents (Barik et le
+    PSU) : le site renvoie vraiment ce texte pour les deux adresses. L'un
+    est écarté comme doublon exact.
+  - Après prétraitement : **902 gardés**, 55 écartés, 14 en échec (971).
+- **Jeux de données** (D18), 651 articles :
+
+| split | rss | archive_ciblee | archive_aleatoire | total |
+|---|---:|---:|---:|---:|
+| train | 80 | 234 | 110 | 424 |
+| validation | 20 | 59 | 28 | 107 |
+| test | 120 | 0 | 0 | 120 |
+
+  Les 251 autres articles rss gardés n'ont pas de split : ils restent
+  disponibles pour plus tard.
+
+**Prochaines étapes**
+- Plan de l'interface d'annotation Streamlit, à valider avant de coder.
+- Annotation, puis baseline TF-IDF + régression logistique.
+
+### 2026-12-18 — Module 2 : interface d'annotation
+
+**Ce qui a été fait**
+- Plan validé, avec deux ajouts : la date et l'URL sont masquées aussi, et
+  un mode « Trancher les À revoir » est disponible (D20).
+- `scripts/annoter.py` est écrit, et `streamlit` a été ajouté à
+  `requirements.txt`.
+- **Test automatique** avec l'outil de test de Streamlit (`AppTest`), sur
+  une base de test temporaire (5 articles copiés) qui a été supprimée
+  ensuite. La base réelle n'a pas été touchée : 0 annotation.
+  - La source et l'URL sont absentes de la page.
+  - « Lire la suite » est présent.
+  - Une étiquette fait passer à l'article suivant, et la note est vidée.
+  - Les compteurs sont justes.
+  - « Précédent » permet de corriger, et l'ancienne étiquette est
+    conservée.
+  - La version 1.0 du guide est enregistrée.
+  - Le mode « Trancher » affiche la note et ne propose que les deux
+    décisions.
+  - Une nouvelle session reprend sur un article non annoté.
+
+**Prochaines étapes**
+- Annoter les 651 articles avec le guide.
+- Script d'export vers `data/annotated/` pour Colab, puis baseline TF-IDF +
+  régression logistique.

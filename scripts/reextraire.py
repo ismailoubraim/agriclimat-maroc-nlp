@@ -11,8 +11,11 @@ Articles ciblés :
      (signe que le site a renvoyé un bloc commun, pas l'article ; ex. les
      caricatures de Le360 dont le texte extrait était le chapeau d'un autre article).
 
-Pour chaque article ciblé, la page est retéléchargée. Si le texte change,
-l'ancien est conservé dans "texte_extraction_initiale" (on ne perd rien).
+Tous les types de source sont concernés (rss et archive). Pour chaque article
+ciblé, la page est retéléchargée. Si le texte change, l'ancien est conservé
+dans "texte_extraction_initiale" (on ne perd rien). Un titre ou une date de
+publication manquants (articles d'archive en erreur réseau : pas de flux RSS
+pour les fournir) sont complétés à partir de la page.
 
 Usage :
     python scripts/reextraire.py --simulation   # liste les articles ciblés, ne modifie rien
@@ -28,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from src.collect.collecteur import _date_depuis_page  # noqa: E402
 from src.collect.db import get_collection  # noqa: E402
 from src.collect.fetch import Telechargeur, diagnostic_echec  # noqa: E402
 from src.collect.schema import STATUT_BRUT, STATUT_ECHEC_EXTRACTION  # noqa: E402
@@ -37,10 +41,10 @@ from src.config import charger_sources  # noqa: E402
 def articles_a_reextraire(col) -> list[dict]:
     """Renvoie les articles ciblés, chacun avec la raison du ciblage (_motif)."""
     cibles = {}
-    projection = {"url": 1, "titre": 1, "source": 1, "texte": 1, "statut": 1}
+    projection = {"url": 1, "titre": 1, "source": 1, "texte": 1, "statut": 1, "date_publication": 1}
 
     # Cas 1 et 2 : statut d'échec, ou texte reconnu comme inutilisable.
-    for doc in col.find({"type_source": "rss"}, projection):
+    for doc in col.find({}, projection):
         if doc["statut"] == STATUT_ECHEC_EXTRACTION:
             doc["_motif"] = "statut echec_extraction"
         else:
@@ -86,6 +90,11 @@ def main() -> None:
             "erreur_extraction": res["erreur"],
             "date_reextraction": datetime.now(timezone.utc),
         }
+        # Compléter seulement ce qui manque (on ne remplace pas un titre RSS).
+        if not doc["titre"] and res["titre"]:
+            maj["titre"] = res["titre"]
+        if doc.get("date_publication") is None and res["date"]:
+            maj["date_publication"] = _date_depuis_page(res["date"])
         if res["texte"] != doc["texte"]:
             maj["texte"] = res["texte"]
             # On ne garde que la toute première version (si le script est relancé).
@@ -102,7 +111,7 @@ def main() -> None:
 
         resultat = "réparé" if not res["erreur"] else f"toujours en échec ({res['erreur']})"
         bilan[(doc["source"], resultat)] += 1
-        print(f"- [{doc['source']}] {doc['titre'][:60]} -> {resultat}, {len(res['texte'])} car.")
+        print(f"- [{doc['source']}] {maj.get('titre', doc['titre'])[:60]} -> {resultat}, {len(res['texte'])} car.")
 
     print("\nBilan :")
     for (source, resultat), n in sorted(bilan.items()):
