@@ -272,6 +272,17 @@ Il écrit un fichier JSON Lines par split dans `data/annotated/`
 caractéristiques (D8). Ces fichiers ne sont pas versionnés : on les dépose
 sur Google Drive.
 
+**Baselines** (en local, à partir de `data/annotated/`) :
+
+```bash
+python scripts/entrainer_baseline.py
+```
+
+Règle par mots-clés, puis TF-IDF + régression logistique (C et seuil choisis
+sur la validation). Le modèle est enregistré dans
+`models/baseline_tfidf_lr.joblib` (non versionné) et les résultats dans
+[reports/resultats_baseline.md](reports/resultats_baseline.md).
+
 ## Utilisation sur Google Colab
 
 Les entraînements lourds (fine-tuning de CamemBERT) se font sur Colab, avec

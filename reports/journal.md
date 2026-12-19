@@ -426,6 +426,28 @@ textes incomplets) et la procédure d'annotation.
   19/12). Les annotations humaines ne sont pas modifiées : une décision est
   proposée à l'utilisateur.
 
+### D27. Baselines de pertinence (19/12/2026)
+- **Entrée** : titre normalisé (même fonction `normaliser` que le
+  module 1) + `texte_normalise`. `type_source` et `source` ne sont jamais
+  des caractéristiques (D8) ; ils servent seulement à l'évaluation par
+  groupe (D25).
+- **Règle par mots-clés** : pertinent si le texte contient un lemme de
+  `MOTS_THEME` (`src/classification/baseline.py`). La liste est fixée à
+  l'avance à partir de la section 2 du guide, sans réglage sur les données.
+  Elle sert de plancher : elle montre ce que le modèle apprend en plus de
+  la présence d'un mot.
+- **TF-IDF + régression logistique** : mots et paires de mots, `min_df=2`,
+  `max_df=0.9`, `sublinear_tf` (fixés à l'avance) ;
+  `class_weight="balanced"`. C (9 valeurs de 0,01 à 100) et le seuil (0,05
+  à 0,95) sont choisis sur la validation uniquement, au meilleur F1 de la
+  classe pertinente. Les tests ne servent qu'une fois, à la fin.
+- **Sorties** : `models/baseline_tfidf_lr.joblib` (modèle, seuil, C ; non
+  versionné) et `reports/resultats_baseline.md`, réécrit à chaque
+  lancement de `scripts/entrainer_baseline.py`.
+- **Contrôle du style** : le rapport donne les 20 mots les plus influents
+  de chaque classe et le poids des mots propres aux sites (noms de médias,
+  formules de reprise).
+
 ---
 
 ## Avancement
@@ -1127,3 +1149,73 @@ l'utilisateur)
 - Décision de l'utilisateur sur l'article ORMVA.
 - Baseline TF-IDF + régression logistique, avec scores par type de source
   et par site.
+
+### 2026-12-19 — Module 2 : article ORMVA, articles du cron et baselines
+
+**Ce qui a été fait**
+- **ORMVA de la Moulouya** : passé en non pertinent (règle 12) par décision
+  de l'utilisateur, noté dans la justification ; l'ancienne étiquette est
+  dans `annotations_precedentes`. Export relancé (test_archive : 39
+  pertinents, 26 non pertinents).
+- **Vérification des « 601 nouveaux articles »** : ce chiffre compte tous
+  les articles sans split, pas seulement les nouveaux.
+  - 320 ont été collectés le 17/12, avant les splits : 251 rss gardés mais
+    non tirés (les splits ne prennent que 220 rss), 50 rss écartés ou en
+    échec, et 19 articles d'archive écartés ou en échec.
+  - 281 seulement sont nouveaux : une seule collecte, le 18/12 à 19 h
+    (Le360 52, TelQuel 35, LesEco 35, Yabiladi 29, SNRTnews 27, La Vie Éco
+    24, Challenge 16, 10 chacun pour Médias24, Hespress, MAP Express, MAP
+    Régional et Aujourd'hui le Maroc, Agrimaroc 6, MAP Économie 4, MAP
+    Général 3). 244 gardés, 31 écartés, 6 échecs. Publication : 261 le
+    18/12, 20 le 17/12.
+  - **Pourquoi 281 d'un coup** : les flux donnent leurs derniers articles
+    (jusqu'à 100 pour Le360). Les collectes du 17/12 étaient rapprochées
+    (17 h, 18 h, 19 h) : presque tout était « déjà présent » (19 insérés
+    pour 463 déjà vus à la dernière). Le 18/12, la collecte de 19 h est
+    arrivée environ 24 h après la précédente : 275 insérés, 205 déjà vus.
+    C'est le volume normal d'une journée, pas une anomalie.
+  - **Collectes manquées** : l'ordinateur était éteint à 7 h le 18/12 et le
+    19/12 (journal système). cron ne rattrape pas une tâche manquée. Avec
+    une seule collecte par jour, les flux les plus longs (Le360 : 100
+    articles) suffisent, mais un flux court très actif peut perdre des
+    articles.
+- **Baselines** (D27), résultats dans `reports/resultats_baseline.md` :
+
+| jeu | modèle | précision | rappel | F1 |
+|---|---|---:|---:|---:|
+| test_naturel (9 P / 120) | mots-clés | 0,31 | 1,00 | 0,47 |
+| test_naturel | TF-IDF + LR | 0,57 | 0,89 | 0,70 |
+| test_archive (39 P / 65) | mots-clés | 0,76 | 1,00 | 0,87 |
+| test_archive | TF-IDF + LR | 0,90 | 0,90 | 0,90 |
+
+  - C = 30, seuil 0,3 (F1 validation 0,93). Tous les C donnent entre 0,90
+    et 0,93 sur la validation : la différence n'est pas significative sur
+    70 articles.
+  - **Apport sur les mots-clés** : sur le flux réel, les faux positifs
+    passent de 20 à 6 pour 1 pertinent manqué. La règle trouve tous les
+    pertinents (rappel 1,00), mais un article sur trois qu'elle retient
+    l'est vraiment.
+  - **Mots influents** : côté pertinent, des mots du sujet (eau, agricole,
+    hydrique, sécheresse, cheptel, campagne agricole, eau potable, m3) ;
+    côté non pertinent, surtout des pays étrangers (Tunisie, Algérie,
+    Espagne, Europe), ce qui correspond à la règle 1, et des mots généraux
+    (santé, numérique, administration). Aucun nom de site dans les 20
+    premiers.
+  - **Style des sites** : quelques mots liés aux sites ont un poids faible
+    mais réel : `map` 1,00, `assabah` 0,64 et `quotidien` 0,56 (revues de
+    presse de Le360), `agrimaroc` 0,60, `hespress` 0,46. Les 20 premiers
+    ont un poids de plus de 2,1.
+  - **Erreurs** : faux positifs sur des sujets proches (hydrogène, déchets,
+    port, Tunisie et barrage de la Renaissance : règle 1, nomination ORMVA :
+    règle 12) ; faux négatifs surtout sur des **inondations au Maroc**
+    (Safi, aéroport d'Oujda, Casablanca) et la neige à Oujda. Le mot
+    « inondation » apparaît aussi dans les inondations à l'étranger, non
+    pertinentes : le modèle ne sait pas séparer les deux avec si peu
+    d'exemples.
+
+**Prochaines étapes**
+- Décider s'il faut retirer les noms de médias et les formules de reprise
+  du texte avant l'entraînement.
+- CamemBERT sur Colab, comparé à cette baseline sur les mêmes jeux.
+- Faire tourner la collecte même quand l'ordinateur est éteint à 7 h
+  (anacron, ou un horaire où il est allumé).

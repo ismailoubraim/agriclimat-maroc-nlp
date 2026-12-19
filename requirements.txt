@@ -17,5 +17,8 @@ fr_core_news_sm @ https://github.com/explosion/spacy-models/releases/download/fr
 # --- Module 2 : annotation (et plus tard le tableau de bord) ---
 streamlit>=1.40       # interface d'annotation (scripts/annoter.py)
 
-# Les dépendances des modules suivants (scikit-learn, transformers...)
-# seront ajoutées au fur et à mesure.
+# --- Module 2 : classification (baseline) ---
+scikit-learn>=1.5     # TF-IDF + régression logistique (installe aussi joblib)
+
+# Les dépendances des modules suivants (transformers...) seront ajoutées au
+# fur et à mesure.
