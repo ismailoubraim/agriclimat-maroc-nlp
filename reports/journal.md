@@ -302,6 +302,78 @@ textes incomplets) et la procédure d'annotation.
 - **Compteurs** : l'avancement global et le nombre d'articles par
   étiquette. Pas de détail par split, qui dirait où l'on se trouve.
 
+### D21. Annotation faite par Claude Code (décidée le 19/12/2026)
+- **Changement de méthode** : les 651 articles qui ont un split sont
+  annotés par Claude Code, qui applique strictement
+  `docs/guide_annotation.md`.
+- **Règle d'aveuglement** : Claude Code ne lit que le titre et
+  `texte_propre`, jamais la source, l'URL, la date, le type de source ni le
+  split. Les lots sont extraits avec ces seuls champs.
+- **Format** : dans le champ existant `annotation` : {etiquette, regle
+  (numéro de règle du guide, ou null si l'article est clair), justification
+  (une phrase), annotateur: "claude_code", date, version_guide}.
+- **Contrôle** :
+  - travail par lots d'environ 50 articles, avec un bilan à chaque lot ;
+  - vérification humaine du premier lot, puis d'un tirage de 30 articles à
+    la fin ;
+  - les articles « à revoir » sont tranchés par l'utilisateur.
+- **Limite à noter dans le rapport** : les étiquettes de référence, y
+  compris celles du jeu de test, viennent d'un modèle de langage. Les
+  scores du module 2 mesurent donc l'accord avec ces étiquettes, pas avec
+  un annotateur humain. Les vérifications humaines servent à estimer
+  l'écart entre les deux.
+- **18 articles** avaient été annotés à la main par l'utilisateur dans
+  l'interface. Ils sont conservés et marqués `annotateur: "humain"`, comme
+  toute annotation faite depuis l'interface.
+
+### D22. Guide 1.1 et mesure d'accord humain / Claude (19/12/2026)
+- **Règle 10** (guide 1.1) : un incident sur un ouvrage hydraulique ou
+  agricole est pertinent si l'article parle de l'ouvrage (avancement,
+  retard, impact sur l'eau). Il n'est pas pertinent s'il ne raconte qu'un
+  fait divers.
+- **Correction humaine** : « Inondations à Casablanca » passe en
+  pertinent (règle 3). L'ancienne étiquette est gardée dans
+  `annotations_precedentes`.
+- **Mesure d'accord** dans `reports/accord_humain_claude.json`. Les
+  étiquettes de Claude Code sur ces 18 articles sont dans ce fichier
+  seulement, pas dans MongoDB.
+  - 16/18 avec les étiquettes humaines initiales (88,9 %, kappa 0,78).
+  - 17/18 après la correction (94,4 %, kappa 0,89).
+- **Biais** : la mesure n'est pas strictement à l'aveugle, car Claude
+  Code avait vu les 18 étiquettes humaines avant d'annoter. Il faudra la
+  refaire proprement : l'utilisateur annote des articles que Claude Code
+  n'a pas encore vus, puis Claude Code les annote sans voir ces étiquettes.
+- L'interface affiche maintenant la règle, la justification et
+  l'annotateur d'une étiquette existante.
+
+### D23. Guide 1.2 (19/12/2026)
+- **Règle 1, précision** : la coopération qui compte est une coopération
+  sur l'eau, le climat ou l'agriculture. L'aide humanitaire du Maroc après
+  une catastrophe à l'étranger n'est pas pertinente.
+- **Règle 11** : une fiche pratique ou un article pédagogique est
+  pertinent seulement s'il parle explicitement du Maroc (pratiques,
+  chiffres ou acteurs marocains). Un contenu générique n'est pas
+  pertinent.
+- Les 3 articles « à revoir » du lot 2 sont tranchés avec ce guide : tous
+  non pertinents (règle 11 deux fois, règle 1 une fois). Leur ancienne
+  annotation est gardée dans `annotations_precedentes`.
+
+### D24. Annotation complète par Claude Code, relecture humaine par échantillon (19/12/2026)
+- **Décision** : Claude Code annote tous les articles restants d'un seul
+  tenant, sans validation entre les lots. L'utilisateur relit le résultat
+  à la fin, sur un tirage de 30 articles et sur la liste des cas
+  nouveaux.
+- **Garde-fous** :
+  - même aveuglement que D21 : titre et `texte_propre` seulement ;
+  - les annotations `humain` ne sont jamais modifiées (le script de
+    sauvegarde n'écrit que sur les articles sans annotation) ;
+  - « à revoir » seulement si le guide ne permet vraiment pas de décider ;
+  - le guide n'est pas modifié pendant l'annotation : les cas nouveaux
+    sont notés, avec une proposition de règle, pour une décision humaine.
+- **Limite** : la vérification humaine est un échantillon (30 sur 633),
+  pas une relecture complète. Elle permet de repérer des erreurs
+  systématiques, pas de garantir chaque étiquette.
+
 ---
 
 ## Avancement
@@ -860,5 +932,108 @@ l'utilisateur)
 
 **Prochaines étapes**
 - Annoter les 651 articles avec le guide.
+- Script d'export vers `data/annotated/` pour Colab, puis baseline TF-IDF +
+  régression logistique.
+
+### 2026-12-19 — Module 2 : annotation par Claude Code, lot 1
+
+**Ce qui a été fait**
+- Nouvelle méthode d'annotation (D21).
+- **Lot 1** : 50 articles annotés dans l'ordre de l'interface, en lisant
+  le titre et environ 1 800 caractères de `texte_propre`.
+  - Résultat : 23 pertinents, 27 non pertinents, 0 à revoir.
+  - Règles appliquées : règle 8 (sport, tourisme) 4 fois, règles 3 (météo)
+    et 7 (agroalimentaire) 3 fois chacune, règles 1 (étranger), 4 (prix)
+    et 5 (entreprises) 2 fois chacune.
+- **Avancement** : 68 articles annotés sur 651 (18 par l'utilisateur, 50
+  par Claude Code).
+
+**Prochaines étapes**
+- Vérification du lot 1 par l'utilisateur, puis les lots suivants.
+
+### 2026-12-19 — Module 2 : guide 1.1, accord, lot 2
+
+**Ce qui a été fait**
+- Les 18 annotations humaines sont marquées `humain`, et Casablanca est
+  corrigé (D22).
+- Règle 10 ajoutée au guide (version 1.1). L'article « Explosion sur le
+  chantier du barrage Mokhtar Soussi » serait non pertinent selon cette
+  règle. L'annotation humaine n'est pas modifiée, et elle est déjà non
+  pertinente.
+- Mesure d'accord : 88,9 % (kappa 0,78), avec un biais signalé en D22.
+- Interface : affichage de la règle, de la justification et de
+  l'annotateur. Testé sur une base temporaire.
+- **Lot 2** (guide 1.1) : 23 pertinents, 24 non pertinents, **3 à
+  revoir**. L'annotation est arrêtée sur deux types de cas que le guide ne
+  couvre pas :
+  - les **contenus techniques généraux**, sans actualité marocaine
+    (techniques d'irrigation, insectes des céréales) ;
+  - l'**aide humanitaire du Maroc** à un pays étranger après une
+    catastrophe climatique (inondations en Espagne).
+- **Avancement** : 118 / 651.
+
+### 2026-12-19 — Module 2 : guide 1.2 et annotation complète
+
+**Ce qui a été fait**
+- Guide passé en version 1.2 : précision de la règle 1 et règle 11 (D23).
+  Les 3 « à revoir » du lot 2 sont tranchés (non pertinents).
+- Annotation de tous les articles restants par Claude Code, lots 3 à 13,
+  sans arrêt entre les lots (D24).
+
+| Lot | Pertinents | Non pertinents | Guide |
+|---|---:|---:|---|
+| 3 | 18 | 32 | 1.2 |
+| 4 | 21 | 29 | 1.2 |
+| 5 | 19 | 31 | 1.2 |
+| 6 | 26 | 24 | 1.2 |
+| 7 | 20 | 30 | 1.2 |
+| 8 | 22 | 28 | 1.2 |
+| 9 | 16 | 34 | 1.2 |
+| 10 | 22 | 28 | 1.2 |
+| 11 | 27 | 23 | 1.2 |
+| 12 | 21 | 29 | 1.2 |
+| 13 | 14 | 19 | 1.2 |
+
+- **Résultat** : 651 / 651 annotés (633 par Claude Code, 18 à la main).
+  281 pertinents, 370 non pertinents, 0 à revoir.
+
+| Split | Pertinents | Non pertinents | Total |
+|---|---:|---:|---:|
+| train | 224 | 200 | 424 |
+| validation | 48 | 59 | 107 |
+| test | 9 | 111 | 120 |
+
+- **Part de pertinents par type de source**, ce qui confirme le biais
+  prévu en D15 :
+  - rss : 16 sur 220 (7,3 %) ;
+  - archive_ciblee : 240 sur 293 (81,9 %) ;
+  - archive_aleatoire : 25 sur 138 (18,1 %).
+- **Règles les plus utilisées** : 8 (sport, tourisme ; 46 non
+  pertinents), 1 (étranger ; 41 non pertinents, 6 pertinents), 3 (météo ;
+  21 pertinents, 7 non pertinents), 7 (agroalimentaire ; 14 pertinents),
+  2 (mot-clé trompeur ; 11 non pertinents). 459 articles clairs n'ont pas
+  eu besoin d'une règle.
+- Les 115 annotations faites avec les guides 1.0 et 1.1 ont été
+  contrôlées sur leurs titres. Aucune n'est contredite par les règles
+  ajoutées en 1.2.
+
+**Problèmes constatés**
+- **Jeu de test** : seulement 9 pertinents sur 120 (les rss sont rarement
+  pertinents). Le F1 sur la classe pertinente reposera sur 9 exemples :
+  il sera très instable. La validation n'a aucun rss pertinent sur 20.
+- **Biais de D15** : la part de pertinents dépend très fortement du type
+  de source. Un modèle peut apprendre le style des archives ciblées plutôt
+  que le sujet. Il faudra le vérifier dans l'évaluation (scores séparés
+  par type de source).
+- **Cas nouveaux**, notés mais sans changer le guide : nominations dans
+  des institutions agricoles (traitées de façon inégale), cultures
+  réglementées (cannabis), petites inondations face à la règle 3, revues
+  de presse, sécurité autour des ouvrages, aquaculture, mesures
+  climatiques hors eau et agriculture (fiscalité CO2).
+
+**Prochaines étapes**
+- Relecture de l'échantillon de 30 articles par l'utilisateur, et décision
+  sur les règles proposées.
+- Décider quoi faire du jeu de test, qui est déséquilibré.
 - Script d'export vers `data/annotated/` pour Colab, puis baseline TF-IDF +
   régression logistique.

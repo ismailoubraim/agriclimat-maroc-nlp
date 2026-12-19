@@ -1,0 +1,249 @@
+{
+  "description": "Mesure d'accord entre les 18 annotations humaines (interface, guide 1.0) et Claude Code (guide 1.1), sur le titre et texte_propre seulement.",
+  "biais": "Pas strictement à l'aveugle : Claude Code avait vu les 18 étiquettes humaines avant cette annotation (affichées le 19/12/2026 pour identifier leur origine).",
+  "date": "2026-12-19",
+  "version_guide_claude": "1.1",
+  "n": 18,
+  "accord_vs_humain_initial": {
+    "taux": 0.889,
+    "kappa_cohen": 0.78
+  },
+  "accord_vs_humain_apres_correction": {
+    "taux": 0.944,
+    "kappa_cohen": 0.889
+  },
+  "desaccords_initiaux": [
+    {
+      "titre": "Inondations en Espagne: un dispositif conséquent, les secouristes marocains accueillis en héros",
+      "humain": "non_pertinent",
+      "claude": "pertinent",
+      "regle": 1,
+      "justification": "Inondations en Espagne, mais l'article porte sur l'aide et la coopération du Maroc avec l'Espagne (exception de la règle 1)."
+    },
+    {
+      "titre": "Inondations à Casablanca : Les responsables se lancent la balle",
+      "humain": "non_pertinent",
+      "claude": "pertinent",
+      "regle": 3,
+      "justification": "Inondations à Casablanca et débat sur la responsabilité des dégâts."
+    }
+  ],
+  "articles": [
+    {
+      "id": "6b2424e8955d5697b51289d0",
+      "titre": "Écoles: le ministère de l’Éducation nationale interdit de filmer les élèves sans autorisation",
+      "claude": {
+        "n": 1,
+        "etiquette": "non_pertinent",
+        "regle": null,
+        "justification": "Interdiction de filmer les élèves dans les écoles."
+      },
+      "humain_initial": "non_pertinent",
+      "humain_actuel": "non_pertinent"
+    },
+    {
+      "id": "6b2426f9955d5697b5128acd",
+      "titre": "Handicap: faire de l’inclusion un moteur de développement économique",
+      "claude": {
+        "n": 2,
+        "etiquette": "non_pertinent",
+        "regle": null,
+        "justification": "Tribune sur l'inclusion des personnes en situation de handicap."
+      },
+      "humain_initial": "non_pertinent",
+      "humain_actuel": "non_pertinent"
+    },
+    {
+      "id": "6b242709955d5697b5128ad5",
+      "titre": "Cryptomonnaies : une loi, mais encore ? (Edito)",
+      "claude": {
+        "n": 3,
+        "etiquette": "non_pertinent",
+        "regle": null,
+        "justification": "Éditorial sur la loi encadrant les cryptoactifs."
+      },
+      "humain_initial": "non_pertinent",
+      "humain_actuel": "non_pertinent"
+    },
+    {
+      "id": "6b242743955d5697b5128af2",
+      "titre": "Fès-Meknès: la Suisse et l’IFC s’allient au CRI pour stimuler l’investissement",
+      "claude": {
+        "n": 4,
+        "etiquette": "non_pertinent",
+        "regle": null,
+        "justification": "Accord pour l'investissement à Fès-Meknès ; l'agro-industrie n'est qu'un des secteurs cités."
+      },
+      "humain_initial": "non_pertinent",
+      "humain_actuel": "non_pertinent"
+    },
+    {
+      "id": "6b242785955d5697b5128b10",
+      "titre": "Réforme de la santé : El Mansouri appelle à une mobilisation générale",
+      "claude": {
+        "n": 5,
+        "etiquette": "non_pertinent",
+        "regle": null,
+        "justification": "Réforme du système de santé."
+      },
+      "humain_initial": "non_pertinent",
+      "humain_actuel": "non_pertinent"
+    },
+    {
+      "id": "6b242816955d5697b5128b55",
+      "titre": "19 traitements par saison sur la pomme de terre du Loukkos",
+      "claude": {
+        "n": 6,
+        "etiquette": "pertinent",
+        "regle": null,
+        "justification": "Étude sur l'usage intensif de pesticides sur la pomme de terre dans le périmètre du Loukkos."
+      },
+      "humain_initial": "pertinent",
+      "humain_actuel": "pertinent"
+    },
+    {
+      "id": "6b2457a028a3b2598068918a",
+      "titre": "Le tant attendu barrage M’dez à Sefrou enfin prêt",
+      "claude": {
+        "n": 7,
+        "etiquette": "pertinent",
+        "regle": null,
+        "justification": "Avancement et retard du chantier du barrage M'dez à Sefrou."
+      },
+      "humain_initial": "pertinent",
+      "humain_actuel": "pertinent"
+    },
+    {
+      "id": "6b2457fe28a3b259806891be",
+      "titre": "Déficit pluviométrique : Déploiement de mesures d’urgence pour sauver la campagne agricole",
+      "claude": {
+        "n": 8,
+        "etiquette": "pertinent",
+        "regle": null,
+        "justification": "Mesures d'urgence face au déficit pluviométrique dans l'Oriental, barrages et irrigation."
+      },
+      "humain_initial": "pertinent",
+      "humain_actuel": "pertinent"
+    },
+    {
+      "id": "6b24581528a3b259806891ca",
+      "titre": "Explosion sur le chantier du barrage Mokhtar Soussi: les proches des victimes témoignent",
+      "claude": {
+        "n": 9,
+        "etiquette": "non_pertinent",
+        "regle": 10,
+        "justification": "Récit d'un accident mortel sur le chantier du barrage, sans parler de l'avancement de l'ouvrage ni de l'eau."
+      },
+      "humain_initial": "non_pertinent",
+      "humain_actuel": "non_pertinent"
+    },
+    {
+      "id": "6b24585928a3b259806891de",
+      "titre": "Inondations en Espagne: un dispositif conséquent, les secouristes marocains accueillis en héros",
+      "claude": {
+        "n": 10,
+        "etiquette": "pertinent",
+        "regle": 1,
+        "justification": "Inondations en Espagne, mais l'article porte sur l'aide et la coopération du Maroc avec l'Espagne (exception de la règle 1)."
+      },
+      "humain_initial": "non_pertinent",
+      "humain_actuel": "non_pertinent"
+    },
+    {
+      "id": "6b24587228a3b259806891f2",
+      "titre": "ORMVA de la Moulouya : Mohamed Yacoubi directeur",
+      "claude": {
+        "n": 11,
+        "etiquette": "pertinent",
+        "regle": null,
+        "justification": "Nomination du directeur de l'ORMVA de la Moulouya, sujet unique de l'article."
+      },
+      "humain_initial": "pertinent",
+      "humain_actuel": "pertinent"
+    },
+    {
+      "id": "6b24588128a3b259806891fd",
+      "titre": "Tanger-Tétouan-Al Hoceima: Un taux moyen de remplissage des barrages de 59%",
+      "claude": {
+        "n": 12,
+        "etiquette": "pertinent",
+        "regle": null,
+        "justification": "Taux de remplissage des barrages de Tanger-Tétouan-Al Hoceima."
+      },
+      "humain_initial": "pertinent",
+      "humain_actuel": "pertinent"
+    },
+    {
+      "id": "6b2458bd28a3b25980689228",
+      "titre": "Inondations à Casablanca : Les responsables se lancent la balle",
+      "claude": {
+        "n": 13,
+        "etiquette": "pertinent",
+        "regle": 3,
+        "justification": "Inondations à Casablanca et débat sur la responsabilité des dégâts."
+      },
+      "humain_initial": "non_pertinent",
+      "humain_actuel": "pertinent"
+    },
+    {
+      "id": "6b2458ca28a3b25980689233",
+      "titre": "CdM 2026 : Cameroun, RDC, Nigeria et Gabon en barrages pour le dernier ticket africain",
+      "claude": {
+        "n": 14,
+        "etiquette": "non_pertinent",
+        "regle": 2,
+        "justification": "« Barrages » d'un tournoi de football."
+      },
+      "humain_initial": "non_pertinent",
+      "humain_actuel": "non_pertinent"
+    },
+    {
+      "id": "6b2458d728a3b2598068923d",
+      "titre": "Marrakech-Safi : les barrages remplis à 53%",
+      "claude": {
+        "n": 15,
+        "etiquette": "pertinent",
+        "regle": null,
+        "justification": "Taux de remplissage des barrages de Marrakech-Safi."
+      },
+      "humain_initial": "pertinent",
+      "humain_actuel": "pertinent"
+    },
+    {
+      "id": "6b24594328a3b25980689266",
+      "titre": "Banque mondiale : 250 millions $ pour la Génération Green",
+      "claude": {
+        "n": 16,
+        "etiquette": "pertinent",
+        "regle": null,
+        "justification": "Financement de la Banque mondiale pour la stratégie agricole Génération Green."
+      },
+      "humain_initial": "pertinent",
+      "humain_actuel": "pertinent"
+    },
+    {
+      "id": "6b24597a28a3b2598068928c",
+      "titre": "Meknès : un colloque sur le changement climatique et la pénurie d’eau",
+      "claude": {
+        "n": 17,
+        "etiquette": "pertinent",
+        "regle": null,
+        "justification": "Colloque sur le changement climatique et la pénurie d'eau au Maroc."
+      },
+      "humain_initial": "pertinent",
+      "humain_actuel": "pertinent"
+    },
+    {
+      "id": "6b2459dd28a3b259806892d4",
+      "titre": "Fraude à la TVA : plusieurs entreprises renvoyées devant la justice",
+      "claude": {
+        "n": 18,
+        "etiquette": "non_pertinent",
+        "regle": null,
+        "justification": "Fraude à la TVA."
+      },
+      "humain_initial": "non_pertinent",
+      "humain_actuel": "non_pertinent"
+    }
+  ]
+}

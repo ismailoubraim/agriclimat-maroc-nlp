@@ -248,7 +248,10 @@ streamlit run scripts/annoter.py
   cas laissés en suspens.
 
 Chaque étiquette est enregistrée dans l'article, champ `annotation` :
-`etiquette`, `note`, `date`, `version_guide`.
+`etiquette`, `note`, `date`, `version_guide`, `annotateur` (`humain` depuis
+l'interface, `claude_code` pour les annotations faites par Claude Code, qui
+ajoutent `regle` et `justification`). Pour une étiquette existante,
+l'interface affiche la règle, la justification et l'annotateur.
 
 ## Utilisation sur Google Colab
 

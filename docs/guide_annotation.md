@@ -1,7 +1,7 @@
 # Guide d'annotation : pertinence des articles
 
 **Projet :** projet-nlp-souss — Module 2 (classification de pertinence)
-**Version :** 1.0 — 17/12/2026
+**Version :** 1.2 — 19/12/2026
 
 ---
 
@@ -32,6 +32,7 @@ Sinon, l'article est **NON PERTINENT**.
 
 **Règle 1 — Étranger.**
 Un article sur l'eau, le climat ou l'agriculture **hors du Maroc** est NON PERTINENT, sauf s'il traite explicitement du Maroc (comparaison, impact sur le Maroc, coopération avec le Maroc).
+La « coopération » visée est une coopération **sur l'eau, le climat ou l'agriculture** (projets, expertise, accords). L'aide humanitaire du Maroc après une catastrophe à l'étranger (inondations, séisme…) est NON PERTINENTE.
 
 **Règle 2 — Le sujet, pas le mot-clé.**
 On juge le sujet de l'article, jamais la présence d'un mot. Sens figurés et homonymes = NON PERTINENT : « barrages » d'un match de football, « climat des affaires », « climat politique », « une pluie de critiques »…
@@ -61,6 +62,14 @@ NON PERTINENT, sauf si l'article porte sur un impact climatique ou hydrique (mat
 
 **Règle 9 — Texte incomplet.**
 Article tronqué (réservé aux abonnés) ou très court : on juge sur le texte disponible. S'il ne permet pas de décider, on choisit « À REVOIR ».
+
+**Règle 10 — Incident sur un ouvrage.**
+Incident sur un ouvrage hydraulique ou agricole (barrage, station, canal) : PERTINENT si l'article parle de l'ouvrage (avancement, retard, impact sur l'eau).
+NON PERTINENT s'il ne raconte qu'un fait divers sans parler de l'ouvrage.
+
+**Règle 11 — Contenu technique général.**
+Fiche pratique ou article pédagogique sur l'eau, le climat ou l'agriculture (techniques d'irrigation, ravageurs, conseils de culture…) : PERTINENT seulement s'il parle explicitement du Maroc (pratiques, chiffres ou acteurs marocains).
+Contenu purement générique, où le Maroc n'est cité qu'en passant ou pas du tout = NON PERTINENT.
 
 ---
 
@@ -103,3 +112,5 @@ Article tronqué (réservé aux abonnés) ou très court : on juge sur le texte 
 | Version | Date | Changement |
 |---|---|---|
 | 1.0 | 17/12/2026 | Première version : définition, règles 1 à 9, exemples |
+| 1.1 | 19/12/2026 | Ajout de la règle 10 : incident sur un ouvrage hydraulique ou agricole |
+| 1.2 | 19/12/2026 | Règle 1 précisée (l'aide humanitaire n'est pas une coopération) ; ajout de la règle 11 : contenu technique général |

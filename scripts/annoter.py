@@ -15,7 +15,7 @@ Principes (voir D20 dans reports/journal.md et docs/guide_annotation.md) :
 - reprise automatique : on ouvre le premier article non annoté dans cet
   ordre (rien n'est stocké en dehors de MongoDB) ;
 - chaque étiquette est enregistrée dans l'article, champ "annotation" :
-  {etiquette, note, date, version_guide}. Si on change une étiquette,
+  {etiquette, note, date, version_guide, annotateur: "humain"}. Si on change une étiquette,
   l'ancienne est gardée dans "annotations_precedentes".
 
 Deux modes (barre latérale) :
@@ -87,6 +87,7 @@ def enregistrer(id_article, etiquette: str, note: str) -> None:
         "note": note.strip(),
         "date": datetime.now(timezone.utc),
         "version_guide": version_guide(),
+        "annotateur": "humain",
     }}}
     if ancienne:
         operation["$push"] = {"annotations_precedentes": ancienne}
@@ -118,8 +119,18 @@ def afficher_article(id_article, mode: str) -> None:
     if doc.get("tronque"):
         st.caption("⚠️ Texte tronqué (réservé aux abonnés) : juger sur le texte disponible (règle 9).")
     if annotation:
-        st.info(f"Étiquette actuelle : {ETIQUETTES[annotation['etiquette']]}"
-                + (f" — note : « {annotation['note']} »" if annotation.get("note") else ""))
+        # Étiquette existante, avec ce qui l'explique : règle du guide,
+        # justification (annotations de Claude Code), note, auteur.
+        lignes = [f"Étiquette actuelle : {ETIQUETTES[annotation['etiquette']]}"]
+        if annotation.get("regle"):
+            lignes.append(f"Règle du guide : {annotation['regle']}")
+        if annotation.get("justification"):
+            lignes.append(f"Justification : {annotation['justification']}")
+        if annotation.get("note"):
+            lignes.append(f"Note : « {annotation['note']} »")
+        if annotation.get("annotateur"):
+            lignes.append(f"Annotateur : {annotation['annotateur']}")
+        st.info("  \n".join(lignes))  # deux espaces + \n = retour à la ligne en Markdown
 
     # Début du texte, coupé à la fin d'un paragraphe si possible.
     coupure = texte.rfind("\n", 0, LONGUEUR_DEBUT) if len(texte) > LONGUEUR_DEBUT else len(texte)
