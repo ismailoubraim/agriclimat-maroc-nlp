@@ -217,21 +217,26 @@ les règles pour les cas limites et la procédure. Sa version est enregistrée
 avec chaque étiquette ; toute nouvelle règle passe par une nouvelle version
 du guide.
 
-**Jeux de données** (champ `split` des articles gardés, tirage fixe avec la
-graine 42) :
+**Jeux de données** (champ `split`, tirage fixe avec la graine 42). Ils ont
+été faits en deux temps :
 
 ```bash
-python scripts/creer_splits.py --simulation   # affiche la répartition
-python scripts/creer_splits.py                # écrit le champ "split" (une seule fois)
+python scripts/creer_splits.py      # version 1, avant l'annotation (gardée dans "split_v1")
+python scripts/refaire_splits.py    # version 2, après l'annotation (--simulation pour voir)
 ```
 
 | split | contenu |
 |---|---|
-| `test` | 120 articles rss tirés au hasard, jamais d'archive |
-| `train` / `validation` | tous les articles d'archive gardés + 100 articles rss, 80 % / 20 % par type de source |
+| `train` | le reste des articles |
+| `validation` | ~15 % du reste, stratifié par type de source et par étiquette |
+| `test_naturel` | l'ancien test : 120 articles rss tirés au hasard, le flux réel |
+| `test_archive` | ~15 % des articles d'archive, stratifié par type de source et par étiquette |
 
-Le script ne modifie jamais des splits existants. Les articles collectés
-ensuite n'ont pas de split.
+Les deux scripts refusent de refaire des splits existants. Les articles
+collectés ensuite n'ont pas de split.
+
+**Toujours évaluer séparément par type de source et par site**, en plus du
+score global (D25).
 
 **Interface d'annotation** :
 
@@ -252,6 +257,20 @@ Chaque étiquette est enregistrée dans l'article, champ `annotation` :
 l'interface, `claude_code` pour les annotations faites par Claude Code, qui
 ajoutent `regle` et `justification`). Pour une étiquette existante,
 l'interface affiche la règle, la justification et l'annotateur.
+
+**Export pour Colab** :
+
+```bash
+python scripts/exporter_annotations.py
+```
+
+Il écrit un fichier JSON Lines par split dans `data/annotated/`
+(`train.jsonl`, `validation.jsonl`, `test_naturel.jsonl`,
+`test_archive.jsonl`), avec `id`, `titre`, `texte_propre`,
+`texte_normalise`, `etiquette`, `type_source` et `source`. `type_source` et
+`source` servent **uniquement** à l'évaluation par groupe, jamais de
+caractéristiques (D8). Ces fichiers ne sont pas versionnés : on les dépose
+sur Google Drive.
 
 ## Utilisation sur Google Colab
 

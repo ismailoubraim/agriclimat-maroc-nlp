@@ -16,6 +16,9 @@ Le script ne modifie jamais un split existant : s'il en trouve, il affiche la
 répartition et s'arrête (refaire les jeux après l'annotation fausserait
 l'évaluation). Les articles qui arrivent plus tard n'ont pas de split.
 
+Ces splits sont la version 1, gardée dans le champ "split_v1". Les splits
+utilisés aujourd'hui viennent de scripts/refaire_splits.py (D25).
+
 Usage :
     python scripts/creer_splits.py --simulation   # affiche la répartition, n'écrit rien
     python scripts/creer_splits.py

@@ -373,6 +373,58 @@ textes incomplets) et la procédure d'annotation.
 - **Limite** : la vérification humaine est un échantillon (30 sur 633),
   pas une relecture complète. Elle permet de repérer des erreurs
   systématiques, pas de garantir chaque étiquette.
+- **Résultat de la relecture** : l'échantillon de 30 articles est validé
+  par l'utilisateur (19/12/2026).
+
+### D25. Deux jeux de test et évaluation par groupe (19/12/2026)
+- **Problème** : avec les splits de D18, le test ne contient que 9
+  pertinents sur 120 et la validation aucun rss pertinent. Le F1 de la
+  classe pertinente serait trop instable.
+- **Nouveaux splits** (`scripts/refaire_splits.py`, graine 42) :
+  - `test_naturel` : l'ancien test, inchangé (120 rss). **Rôle** : mesurer
+    le modèle sur le flux réel qu'il classera chaque jour, avec sa vraie
+    proportion de pertinents (environ 7 %). C'est le score qui compte pour
+    l'usage, surtout la précision et le nombre de faux positifs.
+  - `test_archive` : environ 15 % des articles d'archive (ciblée et
+    aléatoire), stratifié par type de source et par étiquette. **Rôle** :
+    mesurer la capacité à reconnaître les pertinents sur assez d'exemples
+    (40 pertinents). Il dit si le modèle comprend le sujet ; il ne dit pas
+    comment il se comporte sur le flux réel.
+  - `validation` : environ 15 % du reste, avec la même stratification.
+    Elle sert à régler les modèles (seuil, hyperparamètres).
+  - `train` : tout le reste.
+  - L'ancien split est gardé dans `split_v1`.
+- **Limite** : il n'y a que 7 rss pertinents hors du test. La validation
+  n'en reçoit qu'un seul : le réglage sur les rss pertinents reste fragile.
+- **Règle d'évaluation, toujours appliquée** : en plus du score global,
+  donner les scores **séparément par type_source et par site** (source).
+  Raison : la part de pertinents dépend très fortement de la provenance
+  (rss 7 %, archive ciblée 82 %, archive aléatoire 18 % ; Agrimaroc presque
+  toujours pertinent, SNRTnews et TelQuel presque jamais). Un bon score
+  global peut cacher un modèle qui reconnaît la provenance au lieu du
+  sujet.
+- **Export** (`scripts/exporter_annotations.py`) : un fichier JSON Lines
+  par split dans `data/annotated/`. `type_source` et `source` y sont
+  présents **uniquement** pour cette évaluation par groupe, jamais comme
+  caractéristiques (D8).
+
+### D26. Guide 1.3 (19/12/2026)
+- Sept règles validées par l'utilisateur, à partir des cas notés pendant
+  l'annotation :
+  - règle 3 : toute inondation au Maroc compte comme un épisode marquant ;
+  - règle 6 : énergie et transport seuls ne sont pas pertinents, même
+    contre le CO2 ; la politique climatique elle-même reste pertinente ;
+  - règle 9 : une revue de presse se juge sur la majorité de ses titres ;
+  - règle 10 : la sécurité des personnes seule ne suffit pas ;
+  - règle 12 (nouvelle) : nominations et élections, non pertinentes sauf
+    programme ou action décrits ;
+  - règle 13 (nouvelle) : cultures réglementées, traitées comme des
+    cultures ;
+  - règle 14 (nouvelle) : pêche et aquaculture, pertinentes seulement si
+    l'eau douce ou le climat est au centre.
+- Les annotations concernées sont revérifiées (détail dans l'Avancement du
+  19/12). Les annotations humaines ne sont pas modifiées : une décision est
+  proposée à l'utilisateur.
 
 ---
 
@@ -1037,3 +1089,41 @@ l'utilisateur)
 - Décider quoi faire du jeu de test, qui est déséquilibré.
 - Script d'export vers `data/annotated/` pour Colab, puis baseline TF-IDF +
   régression logistique.
+
+### 2026-12-19 — Module 2 : guide 1.3, splits version 2 et export
+
+**Ce qui a été fait**
+- Échantillon de 30 articles validé par l'utilisateur.
+- **Guide 1.3** (D26). Revérification des articles touchés par les sept
+  règles :
+  - AMIMA (élection d'un président) : pertinent → non pertinent (règle 12) ;
+  - « Revue du web. Aïd al-Adha… » : pertinent → non pertinent (règle 9 :
+    un titre sur trois porte sur l'agriculture) ;
+  - loi sur le cannabis : reste pertinent, règle 13 ;
+  - aquaculture et stress hydrique : reste pertinent, règle 14 ;
+  - 4 nominations déjà non pertinentes reçoivent la règle 12 ;
+  - inondations, sécurité des ouvrages, énergie et transport : aucune
+    étiquette ne change ;
+  - les anciennes annotations sont gardées dans `annotations_precedentes`.
+- **Annotations humaines** non modifiées. Décision proposée : « ORMVA de la
+  Moulouya : Mohamed Yacoubi directeur » passerait en non pertinent (règle
+  12 : simple nomination, sans programme). Les autres annotations humaines
+  restent conformes au guide 1.3.
+- Après corrections : 279 pertinents, 372 non pertinents.
+- **Splits version 2** (D25) :
+
+| split | rss | archive_ciblee | archive_aleatoire | total |
+|---|---|---|---|---|
+| train | 6 P / 79 NP | 173 P / 39 NP | 17 P / 82 NP | 196 P / 200 NP |
+| validation | 1 P / 14 NP | 30 P / 7 NP | 3 P / 15 NP | 34 P / 36 NP |
+| test_naturel | 9 P / 111 NP | — | — | 9 P / 111 NP |
+| test_archive | — | 36 P / 8 NP | 4 P / 17 NP | 40 P / 25 NP |
+
+- **Export** dans `data/annotated/` : train 396, validation 70,
+  test_naturel 120, test_archive 65 articles. Relecture vérifiée avec
+  `pandas.read_json(..., lines=True)`.
+
+**Prochaines étapes**
+- Décision de l'utilisateur sur l'article ORMVA.
+- Baseline TF-IDF + régression logistique, avec scores par type de source
+  et par site.
