@@ -448,6 +448,76 @@ textes incomplets) et la procédure d'annotation.
   de chaque classe et le poids des mots propres aux sites (noms de médias,
   formules de reprise).
 
+### D28. Fuite de source : noms de médias retirés du texte (19/12/2026)
+- **Problème** : la baseline donnait un poids à des mots propres aux sites
+  (`map` 1,00, `assabah` 0,64, `quotidien` 0,56, `agrimaroc` 0,60,
+  `hespress` 0,46). Un modèle qui reconnaît le site au lieu du sujet
+  généralise mal à un site nouveau ou à un site dont la ligne change.
+- **Décision** : le module 1 retire de `texte_propre` (donc aussi de
+  `texte_normalise`) les noms de médias, les adresses de sites, les formules
+  de reprise (« rapporte le quotidien X », « selon X », « (avec MAP) »,
+  « cité par X », « dans une déclaration à X ») et les lignes de signature
+  (« Par X », « Source : X », date et heure seules). Règles version 4 de
+  `scripts/pretraiter.py` (la version 3 existait déjà).
+- **Noms ambigus** (Challenge, Le Matin, Aujourd'hui le Maroc, SNRT) : retirés
+  seulement dans une formule de reprise, car ce sont aussi des mots courants.
+- **Prudence** : une ligne sans nom de média n'est pas touchée (ni espaces,
+  ni majuscules). Le champ `texte` brut reste intact.
+- **Titres non nettoyés** : quelques marqueurs de rubrique restent dans les
+  titres (« Revue du web », « (VIDEO) », « Interview360 »). À surveiller.
+- **Export** : seuls les articles `pretraite` sont exportés. Un article
+  annoté qui devient trop court après nettoyage garde son split et son
+  étiquette dans MongoDB, mais sort des fichiers.
+
+### D29. Collecte par un timer systemd au lieu de cron (19/12/2026)
+- **Problème** : cron ne rattrape pas une tâche manquée ; l'ordinateur était
+  éteint aux collectes de 7 h des 18 et 19/12.
+- **Décision** : timer systemd **utilisateur** (pas de sudo), une fois par
+  jour à 19 h, avec `Persistent=true` : si le PC était éteint à 19 h, la
+  collecte part au démarrage suivant. Une collecte par jour suffit : les flux
+  donnent assez d'articles pour couvrir 24 h (voir l'Avancement du 19/12).
+  Installation par `scripts/installer_collecte_systemd.sh`, qui retire aussi
+  l'ancienne ligne cron. anacron n'a pas été retenu : il demande en général les droits
+  root et ne gère que des périodes d'un jour au moins, sans heure précise.
+- **Limite** : un timer utilisateur ne tourne que si la session est ouverte,
+  sauf avec `loginctl enable-linger`.
+
+### D30. CamemBERT et comparaison avec la baseline (19/12/2026)
+- **Modèle** : `camembert-base`, entrée titre + `texte_propre` (paire du
+  tokenizer : le texte est coupé, jamais le titre), 256 jetons au plus.
+- **Réglages de départ** : lr 2e-5, 4 époques, lots de 16, AdamW avec 10 %
+  de pas d'échauffement puis décroissance linéaire, calcul en float16 sur GPU.
+- **Choix sur la validation uniquement** : après chaque époque, seuil au
+  meilleur F1 ; on garde l'époque au meilleur F1 (la plus précoce en cas
+  d'égalité). La meilleure des graines est aussi choisie sur la validation.
+- **3 graines** (42, 43, 44) : le jeu est petit (394 articles
+  d'entraînement), les résultats varient d'un entraînement à l'autre. On
+  donne la moyenne ± l'écart-type ; le détail par groupe et les erreurs
+  sont ceux de la meilleure graine.
+- **Évaluation commune** : `src/classification/evaluation.py` (scores,
+  choix du seuil, tableaux par groupe, erreurs) est utilisé par la baseline,
+  le notebook et `scripts/comparer_modeles.py` : les scores sont calculés de
+  la même façon pour les deux modèles.
+- **Fichiers** : le notebook lit `annotated/` et écrit le modèle et les
+  prédictions (une ligne par article et par graine) sur Google Drive ; la
+  baseline écrit ses prédictions dans `data/predictions/`. La comparaison
+  se fait en local.
+
+### D31. Titres nettoyés : champ titre_propre (19/12/2026)
+- **Problème** : les titres gardaient les étiquettes de rubrique de chaque
+  média (Le360 : « Revue du web. », « Interview360. » ; TelQuel :
+  « [Tribune] », « [Exclusif] » ; Challenge : « [Vidéo] » ; LesEco :
+  « (VIDEO) », « (Edito) » ; MAP : « (Bulletin d'alerte) »). Elles disent qui
+  publie, pas de quoi parle l'article (même fuite que D28).
+- **Décision** : le module 1 (règles version 5) ajoute le champ
+  `titre_propre` : marqueurs de rubrique entre crochets ou parenthèses, en
+  tête de titre (« Revue du web. », « Interview360: ») ou en « …360 », puis
+  noms de médias et formules de reprise (mêmes règles que D28). Le champ
+  `titre` n'est pas modifié.
+- **Export** : seul `titre_propre` est exporté (champ du même nom) ; le
+  titre brut ne l'est plus, pour qu'aucun modèle ne l'utilise par erreur.
+  La baseline, le notebook CamemBERT et la comparaison lisent `titre_propre`.
+
 ---
 
 ## Avancement
@@ -1219,3 +1289,89 @@ l'utilisateur)
 - CamemBERT sur Colab, comparé à cette baseline sur les mêmes jeux.
 - Faire tourner la collecte même quand l'ordinateur est éteint à 7 h
   (anacron, ou un horaire où il est allumé).
+
+### 2026-12-19 — Module 2 : fuite de source, timer systemd, préparation de CamemBERT
+
+**Ce qui a été fait**
+- **Règles du module 1, version 4** (D28) : noms de médias et formules de
+  reprise retirés de `texte_propre` et `texte_normalise`. Sauvegarde de la
+  collection avant retraitement (`sauvegarde_articles_v3`, 1 252 articles),
+  puis `pretraiter.py --tout`.
+  - 1 232 articles retraités : 1 142 gardés, 70 quasi-doublons, 10 non
+    français, 7 trop courts, 3 doublons exacts. 231 `texte_propre` changent.
+  - Seulement 4 changements de statut par rapport à la version 3 : 3 articles
+    annotés deviennent trop courts (« 10 milliards de dirhams pour contrer
+    les effets de la sécheresse… », « CAN 2025 : les supporters
+    gabonais… », « Offre d'emploi : ARBOR… ») : leur texte n'était que le
+    titre et le texte type de Hespress ou d'Agrimaroc. Une alerte météo de
+    Le360 non annotée devient quasi-doublon.
+  - Export : train 394 (195 P / 199 NP), validation 69 (34 / 35),
+    test_naturel 120 (9 / 111), test_archive 65 (39 / 26).
+- **Baseline avant / après** (même C = 30, même seuil 0,3, F1 validation 0,93) :
+
+| jeu | modèle | règles v3 (P / R / F1) | règles v4 (P / R / F1) |
+|---|---|---|---|
+| test_naturel | mots-clés | 0,31 / 1,00 / 0,47 | 0,31 / 1,00 / 0,47 |
+| test_naturel | TF-IDF + LR | 0,57 / 0,89 / 0,70 | 0,53 / 0,89 / 0,67 |
+| test_archive | mots-clés | 0,76 / 1,00 / 0,87 | 0,76 / 1,00 / 0,87 |
+| test_archive | TF-IDF + LR | 0,90 / 0,90 / 0,90 | 0,90 / 0,90 / 0,90 |
+
+  - Seul changement : un faux positif de plus sur test_naturel
+    (« Investissements touristiques : la SMIT… », probabilité 0,30, juste au
+    seuil). Les scores tenaient donc au sujet, pas au nom des sites.
+  - **Poids des mots liés aux sites** : agrimaroc, le360, hespress, telquel,
+    medias24, snrtnews, leseco, yabiladi, map et assabah ont disparu.
+    `quotidien` passe de 0,56 à 0,08. Restent `challenge` (−0,29, nom
+    commun), `lire` (−0,27) et `vidéo` (−0,17). Les 20 mots les plus
+    influents ne changent presque pas.
+- **Collecte** (D29) : la tâche cron est remplacée par un timer systemd
+  utilisateur (`Persistent=true`, 19 h chaque jour). Installé et actif ; la
+  crontab est vide. Première exécution prévue le 19/12 à 19 h.
+- **CamemBERT** (D30) : `notebooks/02_camembert_pertinence.ipynb`, prêt pour
+  Colab, **pas encore exécuté**.
+- **Évaluation commune** : `src/classification/evaluation.py`, utilisé par
+  la baseline (rapport identique à avant), le notebook et
+  `scripts/comparer_modeles.py`. La baseline écrit maintenant ses
+  prédictions dans `data/predictions/`. Le script de comparaison a été testé
+  sur de fausses prédictions CamemBERT.
+
+**Prochaines étapes**
+- Déposer `data/annotated/` sur Drive, exécuter le notebook sur Colab,
+  rapatrier les prédictions, lancer `python scripts/comparer_modeles.py`.
+- Vérifier la collecte de 19 h (`systemctl --user list-timers`).
+- Supprimer `sauvegarde_articles_v3` une fois la version 4 validée.
+- Éventuellement nettoyer les marqueurs de rubrique dans les titres.
+
+### 2026-12-19 — Module 2 : titres nettoyés (titre_propre)
+
+**Ce qui a été fait**
+- Version 4 validée par l'utilisateur ; `sauvegarde_articles_v3` est gardée
+  pour l'instant.
+- **Règles du module 1, version 5** (D31) : nouveau champ `titre_propre`.
+  29 titres changent sur 1 232, sans retrait à tort repéré (relecture des 29) :
+  « Revue du web. » (Le360, 5), « [Tribune] » et « [Exclusif] » (TelQuel, 7),
+  « (Bulletin d'alerte) » (MAP et SNRTnews, 4), « [Vidéo] » (Challenge, 3),
+  « (VIDEO) » et « (Edito) » (LesEco, 4), « Interview360. » (1), noms de médias
+  (SNRTnews, AgriMaroc, 5).
+- `pretraiter.py --tout` : aucun statut, aucun `texte_propre` ni
+  `texte_normalise` ne change ; seul `titre_propre` est ajouté. 13 titres
+  d'articles exportés changent (7 train, 3 validation, 3 test_naturel,
+  0 test_archive).
+- **Baseline avant / après** : scores identiques (même C = 30, seuil 0,3,
+  F1 validation 0,93) ; test_naturel P 0,53, R 0,89, F1 0,67 ; test_archive
+  0,90 / 0,90 / 0,90 ; mêmes erreurs. Seuls changent de très petits poids :
+  `vidéo` passe de −0,17 à −0,13 et deux paires de mots échangent leur rang
+  dans le top 20.
+  - Poids des marqueurs : `web`, `interview360`, `édito` absents ; `revue`
+    0,15, `tribune` 0,09, `exclusif` −0,18 restent, faibles, car ces mots
+    existent aussi dans les textes.
+  - `bulletin alerte` (0,89) vient du texte des alertes météo (« un bulletin
+    d'alerte de la DGM ») : c'est du contenu, pas une marque de site.
+  - Conclusion : les marqueurs de titre ne portaient presque rien dans la
+    baseline (13 articles concernés), mais le nettoyage compte davantage
+    pour CamemBERT, qui lit le titre en entier.
+
+**Prochaines étapes**
+- Déposer le nouvel export `data/annotated/` sur Drive (le champ s'appelle
+  maintenant `titre_propre`), puis lancer le notebook CamemBERT.
+

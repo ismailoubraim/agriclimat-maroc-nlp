@@ -39,7 +39,8 @@ projet-nlp-souss/
 ├── data/
 │   ├── raw/                # journaux de collecte (collecte.log)
 │   ├── processed/
-│   └── annotated/          # exports des données annotées (pour Colab)
+│   ├── annotated/          # exports des données annotées (pour Colab)
+│   └── predictions/        # prédictions des classifieurs (comparaison)
 ├── src/                    # code importable (package Python "src")
 │   ├── config.py           # chemins, lecture de .env et de sources.yaml
 │   ├── collect/            # module 0
@@ -97,22 +98,29 @@ python scripts/reextraire.py --simulation   # liste les articles ciblés
 python scripts/reextraire.py
 ```
 
-### Collecte et prétraitement automatiques (cron)
+### Collecte et prétraitement automatiques (timer systemd)
 
-cron lance la collecte à 7 h et 19 h, puis le prétraitement (module 1) des
-nouveaux articles. Les chemins sont absolus, car cron ne lance pas les
-commandes depuis le dossier du projet. `&&` fait que le prétraitement ne
-tourne que si la collecte n'a pas planté.
+Une fois par jour, à 19 h, un **timer systemd utilisateur** lance la collecte,
+puis le prétraitement (module 1) des nouveaux articles. `&&` fait que le
+prétraitement ne tourne que si la collecte n'a pas planté. Grâce à
+`Persistent=true`, une collecte manquée parce que le PC était éteint est
+**rattrapée au démarrage suivant** (ce que cron ne fait pas).
 
+```bash
+bash scripts/installer_collecte_systemd.sh   # installe et active le timer (sans sudo)
 ```
-0 7,19 * * * (/home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/.venv/bin/python /home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/scripts/collecter.py && /home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/.venv/bin/python /home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/scripts/pretraiter.py) > /home/ismail/Documents/MIAE/S3/NLP/projet-nlp-souss/data/raw/cron.log 2>&1
-```
 
-- `crontab -l` : vérifier que la tâche est installée.
-- `crontab -e` : modifier ou supprimer la tâche.
-- La collecte ne tourne que si le PC est allumé à l'heure prévue. Une collecte
-  manquée n'est pas rattrapée, mais la suivante récupère ce qui est encore
-  dans les flux.
+Le script écrit `~/.config/systemd/user/collecte-nlp-souss.{service,timer}`
+et retire l'ancienne tâche cron du projet.
+
+- `systemctl --user list-timers collecte-nlp-souss.timer` : prochaine et
+  dernière exécution.
+- `journalctl --user -u collecte-nlp-souss.service` : historique des lancements.
+- `systemctl --user start collecte-nlp-souss.service` : lancer une collecte
+  tout de suite.
+- `systemctl --user disable --now collecte-nlp-souss.timer` : arrêter.
+- Un timer utilisateur ne tourne que lorsque la session est ouverte. Pour
+  qu'il tourne aussi sans session ouverte : `loginctl enable-linger $USER`.
 
 Les deux fichiers de journal :
 - `data/raw/cron.log` : la sortie de la **dernière** exécution seulement
@@ -188,7 +196,8 @@ Le champ `texte` n'est jamais modifié : le prétraitement **ajoute** des champs
 
 | Champ | Description | Utilisé par |
 |-------|-------------|-------------|
-| `texte_propre` | texte nettoyé : encarts « Lire aussi », signatures, intertitres fixes d'un média, tweets intégrés et URL retirés. Casse, ponctuation et nombres conservés | CamemBERT, NER, extraction, résumé, BERTopic |
+| `texte_propre` | texte nettoyé : encarts « Lire aussi », signatures, intertitres fixes d'un média, tweets intégrés, URL, noms de médias et formules de reprise retirés. Casse, ponctuation et nombres conservés | CamemBERT, NER, extraction, résumé, BERTopic |
+| `titre_propre` | titre sans marqueurs de rubrique (« Revue du web. », « Interview360. », « [Tribune] », « (VIDEO) », « (Bulletin d'alerte) »…) ni noms de médias | export, tous les classifieurs |
 | `texte_normalise` | lemmes en minuscules, sans mots vides ni ponctuation, nombres → `NUM`, unités unifiées (`m3`, `hm3`, `pourcent`, `ha`, `dh`, `mm`, `degre`) | TF-IDF, LDA |
 | `langue` | détectée avec langdetect | filtre |
 | `exclusion` | `None` si l'article est gardé, sinon `{"raison", "doublon_de"}` | filtre |
@@ -203,6 +212,16 @@ Raisons d'exclusion : `texte_vide`, `extraction_invalide`, `texte_trop_court`
 doublons si leurs suites de 5 mots se recouvrent (Jaccard ≥ 0,5 ou
 inclusion ≥ 0,8). Dans chaque groupe, le plus ancien est gardé et reçoit la
 liste des `reprises`.
+
+**Noms de médias** (règles version 4). Les noms de médias (Le360, Hespress,
+MAP…), les adresses de sites et les formules de reprise (« rapporte le
+quotidien X », « selon X », « (avec MAP) », « Source : X », lignes de
+signature) sont retirés de `texte_propre`, donc aussi de `texte_normalise`.
+Sinon, un classifieur apprendrait à reconnaître le site plutôt que le sujet
+(fuite de source, D28). Les noms ambigus (Challenge, Le Matin, SNRT) ne sont
+retirés que dans une formule de reprise. Les titres sont nettoyés de la même
+façon, avec en plus les marqueurs de rubrique propres à chaque média, dans
+`titre_propre` (règles version 5, D31) ; le champ `titre` reste intact.
 
 Les règles de nettoyage propres à chaque média sont dans
 `src/preprocessing/nettoyage.py` (dictionnaire `REGLES_SOURCES`). Après une
@@ -266,7 +285,8 @@ python scripts/exporter_annotations.py
 
 Il écrit un fichier JSON Lines par split dans `data/annotated/`
 (`train.jsonl`, `validation.jsonl`, `test_naturel.jsonl`,
-`test_archive.jsonl`), avec `id`, `titre`, `texte_propre`,
+`test_archive.jsonl`), avec `id`, `titre_propre` (le titre brut n'est pas
+exporté), `texte_propre`,
 `texte_normalise`, `etiquette`, `type_source` et `source`. `type_source` et
 `source` servent **uniquement** à l'évaluation par groupe, jamais de
 caractéristiques (D8). Ces fichiers ne sont pas versionnés : on les dépose
@@ -281,7 +301,26 @@ python scripts/entrainer_baseline.py
 Règle par mots-clés, puis TF-IDF + régression logistique (C et seuil choisis
 sur la validation). Le modèle est enregistré dans
 `models/baseline_tfidf_lr.joblib` (non versionné) et les résultats dans
-[reports/resultats_baseline.md](reports/resultats_baseline.md).
+[reports/resultats_baseline.md](reports/resultats_baseline.md). Les
+prédictions (probabilité par article) sont écrites dans `data/predictions/`.
+
+**CamemBERT** (sur Colab, GPU) :
+[notebooks/02_camembert_pertinence.ipynb](notebooks/02_camembert_pertinence.ipynb).
+`camembert-base`, entrée `titre_propre` + `texte_propre` (256 jetons), lr 2e-5,
+4 époques, lots de 16. Époque et seuil choisis sur la validation ;
+3 entraînements (graines 42, 43, 44), scores en moyenne ± écart-type. Même
+évaluation que la baseline (`src/classification/evaluation.py`). Le meilleur
+modèle et les prédictions sont sauvegardés sur Google Drive (voir plus bas).
+
+**Comparaison** des deux modèles (en local, après avoir copié les
+prédictions de Drive dans `data/predictions/`) :
+
+```bash
+python scripts/comparer_modeles.py
+```
+
+Il écrit `reports/comparaison_modeles.md` : scores des deux modèles, scores
+par type de source et par site, et articles où ils divergent.
 
 ## Utilisation sur Google Colab
 
@@ -316,38 +355,35 @@ jeton = userdata.get("GITHUB_TOKEN")
 !pip install -q -e .
 ```
 
+Le notebook CamemBERT n'installe pas tout `requirements.txt` (spaCy,
+MongoDB… inutiles sur Colab) : il ajoute simplement le dossier cloné à
+`sys.path` pour importer `src/classification/evaluation.py`.
+
 Après `pip install -e .`, le code de `src/` s'importe comme en local, par
 exemple `from src.config import DOSSIER_ANNOTATED`. Le dossier courant étant
 la racine du projet, l'import marche sans redémarrer la session.
 
 Pour récupérer les dernières modifications du code : `!git pull`.
 
-### 3. Données annotées et modèles sur Google Drive
+### 3. Données annotées, modèles et prédictions sur Google Drive
 
 Organisation sur Drive :
 
 ```
 MyDrive/projet-nlp-souss/
-├── annotated/   # fichiers exportés depuis la base locale (JSON/CSV)
-└── models/      # modèles entraînés sur Colab
+├── annotated/     # copie de data/annotated/ (train, validation, test_naturel, test_archive)
+├── models/        # modèles entraînés sur Colab (camembert-pertinence/)
+└── predictions/   # prédictions et rapport écrits par le notebook
 ```
 
-```python
-from google.colab import drive
-drive.mount("/content/drive")
-DRIVE = "/content/drive/MyDrive/projet-nlp-souss"
+1. En local : `python scripts/exporter_annotations.py`, puis dépose le
+   contenu de `data/annotated/` dans `MyDrive/projet-nlp-souss/annotated/`.
+2. Sur Colab : ouvre `notebooks/02_camembert_pertinence.ipynb` (GPU) et lance
+   toutes les cellules. Le notebook lit directement les fichiers sur Drive.
+3. En local : copie le contenu de `MyDrive/projet-nlp-souss/predictions/`
+   dans `data/predictions/` (et, si besoin, le modèle dans
+   `models/camembert-pertinence/`), puis lance
+   `python scripts/comparer_modeles.py`.
 
-# Copie des données annotées là où le code les attend (data/annotated/)
-!cp -r {DRIVE}/annotated/. data/annotated/
-
-import pandas as pd
-from src.config import DOSSIER_ANNOTATED
-df = pd.read_json(DOSSIER_ANNOTATED / "pertinence.jsonl", lines=True)  # nom indicatif
-```
-
-À la fin de l'entraînement, sauvegarde le modèle sur Drive, par exemple dans
-`{DRIVE}/models/camembert-pertinence/`. Le disque de Colab est effacé à la
-fermeture de la session. Rapatrie ensuite le modèle dans `models/` en local.
-
-Le script d'export (base locale → `data/annotated/`) sera écrit au
-module 2.
+Le disque de Colab est effacé à la fermeture de la session : tout ce qui
+doit être gardé est écrit sur Drive.

@@ -7,7 +7,8 @@ Module 1 : prétraitement des articles.
   3. texte normalisé (articles gardés seulement) -> src/preprocessing/normalisation.py
 
 Champs ajoutés au document (le champ "texte" n'est JAMAIS modifié) :
-  texte_propre, langue, texte_normalise,
+  texte_propre, titre_propre (titre sans marqueurs de rubrique ni noms de médias),
+  langue, texte_normalise,
   exclusion   : None si gardé, sinon {"raison": ..., ["doublon_de": url]}
   reprises    : [{"source", "url"}] des autres médias ayant publié le même texte
   tronque     : True si l'article est coupé par un paywall (seul le début est disponible)
@@ -34,13 +35,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.collect.db import get_collection  # noqa: E402
 from src.preprocessing.doublons import FENETRE, choisir_original, date_ref, empreinte, grouper  # noqa: E402
-from src.preprocessing.nettoyage import detecter_langue, est_tronque, nettoyer, raison_exclusion  # noqa: E402
+from src.preprocessing.nettoyage import (  # noqa: E402
+    detecter_langue, est_tronque, nettoyer, nettoyer_titre, raison_exclusion)
 from src.preprocessing.normalisation import normaliser  # noqa: E402
 
 # Version des règles de prétraitement (historique dans reports/journal.md) :
 #   1 : version initiale ; 2 : Médias24, coupe aussi à « Je m'abonne » / « À découvrir »
 #   3 : champ tronque (article coupé par un paywall)
-VERSION = 3
+#   4 : retrait des noms de médias et des formules de reprise (fuite de source, D28)
+#   5 : champ titre_propre (titre sans marqueurs de rubrique ni noms de médias, D31)
+VERSION = 5
 
 CHAMPS = {"texte": 1, "texte_propre": 1, "source": 1, "url": 1, "titre": 1,
           "date_publication": 1, "date_collecte": 1, "reprises": 1}
@@ -79,6 +83,7 @@ def main() -> None:
     # --- 1. Nettoyage, langue, filtres -----------------------------------
     for d in lot:
         d["texte_propre"] = nettoyer(d["texte"], d["source"])
+        d["titre_propre"] = nettoyer_titre(d.get("titre", ""))
         d["tronque"] = est_tronque(d["texte"])
         d["langue"] = detecter_langue(d["texte_propre"]) if d["texte_propre"] else "inconnue"
         raison = raison_exclusion(d["texte_propre"], d["langue"])
@@ -128,6 +133,7 @@ def main() -> None:
     for d in lot:
         maj = {
             "texte_propre": d["texte_propre"],
+            "titre_propre": d["titre_propre"],
             "langue": d["langue"],
             "exclusion": d["exclusion"],
             "reprises": d["reprises"],

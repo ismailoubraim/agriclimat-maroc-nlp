@@ -9,13 +9,15 @@ Deux modèles :
    C et le seuil de décision sont choisis sur la VALIDATION uniquement ; les
    deux jeux de test ne servent qu'à la fin, une seule fois.
 
-Entrée : titre normalisé + texte_normalise. type_source et source ne servent
+Entrée : titre_propre normalisé + texte_normalise. type_source et source ne servent
 QU'À l'évaluation par groupe (D8, D25).
 
 Sorties :
 - models/baseline_tfidf_lr.joblib : le modèle, le seuil et C ;
 - reports/resultats_baseline.md : scores, matrices de confusion, scores par
-  type de source et par site, mots influents, erreurs du test.
+  type de source et par site, mots influents, erreurs du test ;
+- data/predictions/baseline_{validation,test_naturel,test_archive}.jsonl :
+  probabilité et prédiction par article, pour scripts/comparer_modeles.py.
 
 Usage :
     python scripts/entrainer_baseline.py
@@ -23,7 +25,6 @@ Usage :
 
 import json
 import sys
-from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
@@ -31,21 +32,23 @@ import joblib
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 from sklearn.pipeline import Pipeline
 
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 
 from src.classification.baseline import preparer_texte, regle_mots_cles  # noqa: E402
+from src.classification.evaluation import (  # noqa: E402
+    SEUILS, ligne_scores, par_groupe, scores, tableau_erreurs, tableau_matrice)
 from src.preprocessing.normalisation import normaliser  # noqa: E402
 
 DOSSIER = RACINE / "data" / "annotated"
 CHEMIN_MODELE = RACINE / "models" / "baseline_tfidf_lr.joblib"
 CHEMIN_RAPPORT = RACINE / "reports" / "resultats_baseline.md"
+# Prédictions (une ligne par article), lues par scripts/comparer_modeles.py.
+DOSSIER_PREDICTIONS = RACINE / "data" / "predictions"
 
 VALEURS_C = [0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100]
-SEUILS = [round(s, 2) for s in np.arange(0.05, 0.96, 0.05)]
 TESTS = ("test_naturel", "test_archive")
 # Noms de médias et formules de reprise (lemmes), pour le contrôle du style.
 MOTS_SITES = ["agrimaroc", "le360", "hespress", "telquel", "medias24", "snrtnews",
@@ -57,7 +60,7 @@ def charger(split: str) -> list[dict]:
     """Lit un fichier JSON Lines et prépare le texte donné aux modèles."""
     with (DOSSIER / f"{split}.jsonl").open(encoding="utf-8") as f:
         articles = [json.loads(ligne) for ligne in f]
-    titres = normaliser([a["titre"] for a in articles])
+    titres = normaliser([a["titre_propre"] for a in articles])
     for a, t in zip(articles, titres):
         a["texte"] = preparer_texte(t, a["texte_normalise"])
         a["y"] = int(a["etiquette"] == "pertinent")
@@ -79,15 +82,6 @@ def creer_modele(c: float) -> Pipeline:
     ])
 
 
-def scores(y_vrai, y_pred) -> dict:
-    """Précision, rappel, F1 de la classe pertinente, et matrice de confusion."""
-    p, r, f, _ = precision_recall_fscore_support(
-        y_vrai, y_pred, pos_label=1, average="binary", zero_division=0)
-    m = confusion_matrix(y_vrai, y_pred, labels=[1, 0])
-    return {"precision": p, "rappel": r, "f1": f, "matrice": m, "n": len(y_vrai),
-            "n_pertinents": int(sum(y_vrai))}
-
-
 def choisir_c_et_seuil(train, validation):
     """Essaie chaque C et chaque seuil ; garde le meilleur F1 sur validation."""
     essais = []
@@ -101,43 +95,6 @@ def choisir_c_et_seuil(train, validation):
     # seuil le plus proche de 0,5.
     meilleur = max(essais, key=lambda e: (round(e[0], 6), -e[1], -abs(e[2] - 0.5)))
     return meilleur, essais
-
-
-# --- Écriture du rapport (Markdown) ---------------------------------------
-
-def ligne_scores(nom: str, s: dict) -> str:
-    return (f"| {nom} | {s['n']} | {s['n_pertinents']} | {s['precision']:.2f} | "
-            f"{s['rappel']:.2f} | {s['f1']:.2f} |")
-
-
-def tableau_matrice(s: dict) -> list[str]:
-    m = s["matrice"]
-    return [
-        "| | prédit pertinent | prédit non pertinent |",
-        "|---|---:|---:|",
-        f"| vrai pertinent | {m[0][0]} | {m[0][1]} |",
-        f"| vrai non pertinent | {m[1][0]} | {m[1][1]} |",
-    ]
-
-
-def par_groupe(articles, pred, champ: str) -> list[str]:
-    """Scores séparés par valeur d'un champ (type_source ou source)."""
-    groupes = defaultdict(list)
-    for a, p in zip(articles, pred):
-        groupes[a[champ]].append((a["y"], p))
-    lignes = [f"| {champ} | articles | pertinents | précision | rappel | F1 | faux positifs | faux négatifs |",
-              "|---|---:|---:|---:|---:|---:|---:|---:|"]
-    for g in sorted(groupes):
-        yv = [y for y, _ in groupes[g]]
-        yp = [p for _, p in groupes[g]]
-        s = scores(yv, yp)
-        fp = sum(1 for y, p in groupes[g] if p == 1 and y == 0)
-        fn = sum(1 for y, p in groupes[g] if p == 0 and y == 1)
-        # Sans pertinent dans le groupe, rappel et F1 n'ont pas de sens.
-        rf = (f"{s['rappel']:.2f} | {s['f1']:.2f}" if s["n_pertinents"] else "– | –")
-        prec = f"{s['precision']:.2f}" if (s["matrice"][0][0] + fp) else "–"
-        lignes.append(f"| {g} | {s['n']} | {s['n_pertinents']} | {prec} | {rf} | {fp} | {fn} |")
-    return lignes
 
 
 def main() -> None:
@@ -158,14 +115,14 @@ def main() -> None:
 
     CHEMIN_MODELE.parent.mkdir(exist_ok=True)
     joblib.dump({"modele": modele, "seuil": seuil, "C": c,
-                 "entree": "titre normalisé + texte_normalise (preparer_texte)",
+                 "entree": "titre_propre normalisé + texte_normalise (preparer_texte)",
                  "date": date.today().isoformat()}, CHEMIN_MODELE)
 
     # --- Rapport ---
     r += ["# Résultats des baselines de pertinence (module 2)", "",
           f"Généré par `scripts/entrainer_baseline.py` le {date.today():%d/%m/%Y}, à partir de "
           "`data/annotated/`. Relancer le script réécrit ce fichier.", "",
-          "- **Entrée** : titre normalisé + `texte_normalise`. `type_source` et `source` "
+          "- **Entrée** : `titre_propre` normalisé + `texte_normalise`. `type_source` et `source` "
           "ne servent qu'à l'évaluation par groupe (D8, D25).",
           "- **Règle par mots-clés** : pertinent si le texte contient au moins un mot de "
           "`MOTS_THEME` (`src/classification/baseline.py`). Rien n'est appris.",
@@ -229,17 +186,18 @@ def main() -> None:
           "Étiquette = annotation de référence ; proba = probabilité « pertinent » du modèle "
           f"(seuil {seuil}). Le site est indiqué pour l'analyse, le modèle ne le voit pas.", ""]
     for s in TESTS:
-        r += [f"**{s}**", "", "| type | titre | étiquette | proba | site |", "|---|---|---|---:|---|"]
-        erreurs = [(a, p) for a, p, yp in zip(donnees[s], proba[s], pred_lr[s]) if yp != a["y"]]
-        for a, p in sorted(erreurs, key=lambda e: -e[1]):
-            typ = "faux positif" if a["y"] == 0 else "faux négatif"
-            titre = a["titre"].replace("|", "/")
-            r.append(f"| {typ} | {titre} | {a['etiquette']} | {p:.2f} | {a['source']} |")
-        if not erreurs:
-            r.append("| – | aucune erreur | | | |")
+        r += [f"**{s}**", ""] + tableau_erreurs(donnees[s], proba[s], pred_lr[s], seuil)
         r.append("")
 
     CHEMIN_RAPPORT.write_text("\n".join(r), encoding="utf-8")
+
+    # Prédictions de la baseline TF-IDF + LR, pour la comparaison avec CamemBERT.
+    DOSSIER_PREDICTIONS.mkdir(parents=True, exist_ok=True)
+    for s in ("validation",) + TESTS:
+        with (DOSSIER_PREDICTIONS / f"baseline_{s}.jsonl").open("w", encoding="utf-8") as f:
+            for a, p, yp in zip(donnees[s], proba[s], pred_lr[s]):
+                f.write(json.dumps({"id": a["id"], "proba": round(float(p), 4),
+                                    "pred": int(yp)}) + "\n")
     print(f"C={c} seuil={seuil} F1 validation={f1_val:.2f}")
     for s in TESTS:
         yv = [a["y"] for a in donnees[s]]
