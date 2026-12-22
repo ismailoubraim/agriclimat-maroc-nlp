@@ -1,6 +1,7 @@
 """
 Exporte les articles annotés vers data/annotated/, un fichier par split :
-train.jsonl, validation.jsonl, test_naturel.jsonl, test_archive.jsonl.
+train.jsonl, validation.jsonl, test_naturel.jsonl, test_naturel_2.jsonl,
+test_archive.jsonl.
 
 Format JSON Lines : un article par ligne. Il se lit sur Colab avec
     pandas.read_json("train.jsonl", lines=True)
@@ -43,7 +44,7 @@ sys.path.insert(0, str(RACINE))
 from src.collect.db import get_collection  # noqa: E402
 
 DOSSIER = RACINE / "data" / "annotated"
-SPLITS = ("train", "validation", "test_naturel", "test_archive")
+SPLITS = ("train", "validation", "test_naturel", "test_naturel_2", "test_archive")
 CHAMPS = {
     "titre_propre": 1, "texte_propre": 1, "texte_normalise": 1,
     "annotation.etiquette": 1, "type_source": 1, "source": 1,

@@ -518,6 +518,48 @@ textes incomplets) et la procédure d'annotation.
   titre brut ne l'est plus, pour qu'aucun modèle ne l'utilise par erreur.
   La baseline, le notebook CamemBERT et la comparaison lisent `titre_propre`.
 
+### D32. Second test « flux réel » : test_naturel_2 (22/12/2026)
+- **Problème** : test_naturel ne compte que 120 articles, dont 9 pertinents.
+  Un article de plus ou de moins bien classé change le F1 de plusieurs points
+  (CamemBERT v1 : 0,63 ± 0,05) ; on ne peut pas départager des modèles
+  proches sur ce jeu.
+- **Décision** : nouveau split `test_naturel_2`, 250 articles tirés au hasard
+  (graine 42, `scripts/creer_test_naturel_2.py`) parmi les 1 161 articles
+  rss gardés et sans split au 22/12/2026. Pas de stratification : le jeu doit
+  garder la proportion réelle de pertinents du flux. Aucun split existant
+  n'est modifié ; le script refuse de tourner une seconde fois.
+- **Annotation** : par Claude Code, guide 1.3, à l'aveugle : seuls
+  `titre_propre` et `texte_propre` sont lus, sous un numéro d'ordre (pas
+  l'identifiant MongoDB, qui contient la date de collecte), sans la source,
+  l'URL, la date ni les prédictions des modèles.
+- **Évaluation** : les modèles sont évalués sur test_naturel, test_naturel_2,
+  leur réunion `test_naturel_reunis` (370 articles, 30 pertinents) et
+  test_archive. La liste des jeux est dans `src/classification/evaluation.py`
+  (`TESTS`, `JEUX_EVALUES`), commune à la baseline, au notebook et à la
+  comparaison.
+
+### D33. CamemBERT version 2 : choix sur la perte de validation (22/12/2026)
+- **Diagnostic de la version 1** : test_naturel F1 0,63 ± 0,05,
+  test_archive 0,91 ± 0,04. Le modèle retenu (graine 44, époque 1) avait une
+  perte d'entraînement de 0,68, presque celle d'un modèle qui répond au
+  hasard (ln 2 ≈ 0,69) : il est **sous-entraîné**. Cause : l'époque était
+  choisie au meilleur F1 de validation, avec un seuil réglé à chaque époque.
+  Sur 69 articles, le F1 prend peu de valeurs et plusieurs époques sont à
+  égalité ; la plus précoce était gardée. Un seuil bien placé suffit à donner
+  un bon F1 de validation à un modèle qui sépare encore mal les classes.
+- **Décision** : 10 époques au plus, arrêt anticipé après 3 époques sans
+  baisse de la perte de validation. L'époque et la graine retenues sont
+  celles qui ont la plus petite **perte de validation** (elle varie de façon
+  continue et mesure la confiance du modèle, pas seulement le côté du seuil).
+  Le seuil est choisi ensuite, sur la validation, à l'époque retenue. Les
+  pertes d'entraînement et de validation sont affichées à chaque époque.
+- **Autres réglages inchangés** : lr 2e-5, lots de 16, 256 jetons, 10 %
+  d'échauffement, graines 42, 43, 44. Le taux d'apprentissage décroît sur les
+  10 époques prévues : en cas d'arrêt anticipé, il n'atteint pas zéro.
+- **Sorties** : `models/camembert-pertinence-v2/` et `predictions/v2/` sur
+  Drive ; la version 1 n'est pas écrasée. `scripts/comparer_modeles.py`
+  compare la baseline, la v1 et la v2.
+
 ---
 
 ## Avancement
@@ -1374,4 +1416,60 @@ l'utilisateur)
 **Prochaines étapes**
 - Déposer le nouvel export `data/annotated/` sur Drive (le champ s'appelle
   maintenant `titre_propre`), puis lancer le notebook CamemBERT.
+
+### 2026-12-22 — Module 2 : diagnostic de CamemBERT v1, test_naturel_2, notebook v2
+
+**Ce qui a été fait**
+- **Résultats de CamemBERT v1** (Colab, par l'utilisateur) : F1 0,63 ± 0,05
+  sur test_naturel et 0,91 ± 0,04 sur test_archive (baseline : 0,67 et
+  0,90). Modèle retenu : graine 44, époque 1, perte 0,68 : sous-entraîné
+  (diagnostic et cause dans D33).
+- **Collecte** : le timer systemd fonctionne (dernière collecte le 22/12 à
+  19 h).
+- **test_naturel_2** (D32) : 250 articles tirés parmi 1 161 candidats,
+  annotés à l'aveugle selon le guide 1.3 : **21 pertinents, 229 non
+  pertinents** (8,4 %, contre 7,5 % dans test_naturel). Les pertinents :
+  agriculture (exportations de tomates, haricot vert, céréales et pluies,
+  taille du pommier, olivier, Cosumar, pomme de terre et oignon), cheptel
+  (bétail importé, ovins pour l'Aïd), eau (barrage Aïn Ksob, bassin du Sebou,
+  prêts allemands pour l'eau et le climat, eaux partagées avec l'Algérie),
+  climat (alerte pluie et neige, pluies à Tanger, nomadisme et sécheresse),
+  cannabis licite (règle 13).
+  - Cas limites tranchés et notés dans la justification : maîtrise des prix
+    par la suspension des exportations agricoles (P, règle 4), maisons de la
+    médina de Fès fragilisées par la pluie (NP, le sujet est le bâti), eaux
+    partagées avec l'Algérie (P, coopération sur l'eau), cannabis à usage
+    seulement médical (NP, règle 13).
+  - Export relancé : test_naturel_2.jsonl (250 articles).
+- **Baseline** relancée (même C = 30, seuil 0,3) :
+
+| jeu | modèle | précision | rappel | F1 |
+|---|---|---:|---:|---:|
+| test_naturel (9 P / 120) | TF-IDF + LR | 0,53 | 0,89 | 0,67 |
+| test_naturel_2 (21 P / 250) | mots-clés | 0,35 | 1,00 | 0,52 |
+| test_naturel_2 | TF-IDF + LR | 0,50 | 0,90 | 0,64 |
+| test_naturel_reunis (30 P / 370) | mots-clés | 0,34 | 1,00 | 0,50 |
+| test_naturel_reunis | TF-IDF + LR | 0,51 | 0,90 | 0,65 |
+| test_archive (39 P / 65) | TF-IDF + LR | 0,90 | 0,90 | 0,90 |
+
+  - Le nouveau jeu confirme le niveau de test_naturel. Faux positifs
+    surtout sur l'inflation (le mot « prix » et les produits alimentaires,
+    règle 4), le tourisme, les transports et un faux positif sur la pêche ;
+    faux négatifs : la taille du pommier et les eaux partagées avec
+    l'Algérie.
+- **Notebook CamemBERT v2** (D33), non exécuté : arrêt anticipé, choix sur la
+  perte de validation, évaluation sur les quatre jeux, ancien clone supprimé
+  avant le `git clone`, sorties dans des dossiers `v2`. Les cellules sans
+  GPU (données, réunion, tableaux, sauvegarde) ont été testées en local avec
+  un faux entraînement.
+- **`scripts/comparer_modeles.py`** : compare la baseline, CamemBERT v1
+  (`data/predictions/`) et v2 (`data/predictions/v2/`) ; une version absente
+  est signalée, et la v1 n'a pas de prédictions sur test_naturel_2. Testé
+  sur de fausses prédictions.
+
+**Prochaines étapes**
+- Pousser le code (le notebook clone le dépôt), déposer le nouvel export sur
+  Drive, lancer le notebook v2 sur Colab.
+- Copier les prédictions v1 et v2 de Drive dans `data/predictions/`, puis
+  lancer `python scripts/comparer_modeles.py`.
 

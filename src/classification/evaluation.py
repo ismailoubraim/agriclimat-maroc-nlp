@@ -22,6 +22,18 @@ from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 # Seuils essayés sur la validation : 0,05, 0,10, ..., 0,95.
 SEUILS = [round(s, 2) for s in np.arange(0.05, 0.96, 0.05)]
 
+# Jeux de test (fichiers de data/annotated/, D25 et D32), et réunion des deux
+# tests « flux réel » : 370 articles, dont 30 pertinents, au lieu de 120.
+TESTS = ("test_naturel", "test_naturel_2", "test_archive")
+REUNION = "test_naturel_reunis"
+JEUX_EVALUES = ("test_naturel", "test_naturel_2", REUNION, "test_archive")
+
+
+def ajouter_reunion(jeux: dict) -> dict:
+    """Ajoute à {jeu: liste} la réunion test_naturel + test_naturel_2 (même ordre)."""
+    jeux[REUNION] = list(jeux["test_naturel"]) + list(jeux["test_naturel_2"])
+    return jeux
+
 
 def scores(y_vrai, y_pred) -> dict:
     """Précision, rappel, F1 de la classe pertinente (1), et matrice de confusion."""

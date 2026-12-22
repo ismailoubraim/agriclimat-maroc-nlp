@@ -242,6 +242,7 @@ du guide.
 ```bash
 python scripts/creer_splits.py      # version 1, avant l'annotation (gardée dans "split_v1")
 python scripts/refaire_splits.py    # version 2, après l'annotation (--simulation pour voir)
+python scripts/creer_test_naturel_2.py   # second test « flux réel » (--simulation pour voir)
 ```
 
 | split | contenu |
@@ -249,10 +250,13 @@ python scripts/refaire_splits.py    # version 2, après l'annotation (--simulati
 | `train` | le reste des articles |
 | `validation` | ~15 % du reste, stratifié par type de source et par étiquette |
 | `test_naturel` | l'ancien test : 120 articles rss tirés au hasard, le flux réel |
+| `test_naturel_2` | 250 articles rss gardés et sans split tirés au hasard le 22/12/2026 (21 pertinents), le flux réel |
 | `test_archive` | ~15 % des articles d'archive, stratifié par type de source et par étiquette |
 
-Les deux scripts refusent de refaire des splits existants. Les articles
-collectés ensuite n'ont pas de split.
+Les scripts refusent de refaire des splits existants. Les articles collectés
+ensuite n'ont pas de split. Les modèles sont aussi évalués sur la réunion
+`test_naturel` + `test_naturel_2` (`test_naturel_reunis` : 370 articles,
+30 pertinents), plus stable que chacun des deux (D32).
 
 **Toujours évaluer séparément par type de source et par site**, en plus du
 score global (D25).
@@ -285,7 +289,7 @@ python scripts/exporter_annotations.py
 
 Il écrit un fichier JSON Lines par split dans `data/annotated/`
 (`train.jsonl`, `validation.jsonl`, `test_naturel.jsonl`,
-`test_archive.jsonl`), avec `id`, `titre_propre` (le titre brut n'est pas
+`test_naturel_2.jsonl`, `test_archive.jsonl`), avec `id`, `titre_propre` (le titre brut n'est pas
 exporté), `texte_propre`,
 `texte_normalise`, `etiquette`, `type_source` et `source`. `type_source` et
 `source` servent **uniquement** à l'évaluation par groupe, jamais de
@@ -307,20 +311,26 @@ prédictions (probabilité par article) sont écrites dans `data/predictions/`.
 **CamemBERT** (sur Colab, GPU) :
 [notebooks/02_camembert_pertinence.ipynb](notebooks/02_camembert_pertinence.ipynb).
 `camembert-base`, entrée `titre_propre` + `texte_propre` (256 jetons), lr 2e-5,
-4 époques, lots de 16. Époque et seuil choisis sur la validation ;
-3 entraînements (graines 42, 43, 44), scores en moyenne ± écart-type. Même
-évaluation que la baseline (`src/classification/evaluation.py`). Le meilleur
-modèle et les prédictions sont sauvegardés sur Google Drive (voir plus bas).
+lots de 16, 10 époques au plus avec arrêt anticipé (patience 3). Version 2
+(D33) : époque et graine choisies sur la **perte de validation**, puis seuil
+choisi sur la validation à l'époque retenue (la version 1 choisissait
+l'époque au F1 de validation, sur 4 époques). 3 entraînements (graines 42, 43,
+44), scores en moyenne ± écart-type. Même évaluation que la baseline
+(`src/classification/evaluation.py`). Le meilleur modèle et les prédictions
+sont sauvegardés sur Google Drive, dans des dossiers `v2` (voir plus bas).
 
-**Comparaison** des deux modèles (en local, après avoir copié les
-prédictions de Drive dans `data/predictions/`) :
+**Comparaison** de la baseline et des deux versions de CamemBERT (en local,
+après avoir copié les prédictions de Drive dans `data/predictions/`) :
 
 ```bash
 python scripts/comparer_modeles.py
 ```
 
-Il écrit `reports/comparaison_modeles.md` : scores des deux modèles, scores
-par type de source et par site, et articles où ils divergent.
+Il écrit `reports/comparaison_modeles.md` : scores des trois modèles sur
+`test_naturel`, `test_naturel_2`, leur réunion et `test_archive`, scores par
+type de source et par site, et articles où la baseline et CamemBERT v2
+divergent. CamemBERT v1 n'a pas de prédictions sur `test_naturel_2` (il a été
+entraîné avant).
 
 ## Utilisation sur Google Colab
 
@@ -371,19 +381,23 @@ Organisation sur Drive :
 
 ```
 MyDrive/projet-nlp-souss/
-├── annotated/     # copie de data/annotated/ (train, validation, test_naturel, test_archive)
-├── models/        # modèles entraînés sur Colab (camembert-pertinence/)
-└── predictions/   # prédictions et rapport écrits par le notebook
+├── annotated/     # copie de data/annotated/ (train, validation, test_naturel, test_naturel_2, test_archive)
+├── models/        # camembert-pertinence/ (v1) et camembert-pertinence-v2/
+└── predictions/   # camembert_*.jsonl (v1) et v2/ (prédictions et rapport de la v2)
 ```
 
 1. En local : `python scripts/exporter_annotations.py`, puis dépose le
    contenu de `data/annotated/` dans `MyDrive/projet-nlp-souss/annotated/`.
-2. Sur Colab : ouvre `notebooks/02_camembert_pertinence.ipynb` (GPU) et lance
-   toutes les cellules. Le notebook lit directement les fichiers sur Drive.
-3. En local : copie le contenu de `MyDrive/projet-nlp-souss/predictions/`
-   dans `data/predictions/` (et, si besoin, le modèle dans
-   `models/camembert-pertinence/`), puis lance
-   `python scripts/comparer_modeles.py`.
+2. Pousse le code sur GitHub : le notebook clone le dépôt pour importer
+   `src/classification/evaluation.py`, il lui faut la dernière version.
+3. Sur Colab : ouvre `notebooks/02_camembert_pertinence.ipynb` (GPU) et lance
+   toutes les cellules. Le notebook lit directement les fichiers sur Drive et
+   écrit dans `models/camembert-pertinence-v2/` et `predictions/v2/`, sans
+   toucher à la version 1.
+4. En local : copie `MyDrive/projet-nlp-souss/predictions/camembert_*` (v1)
+   dans `data/predictions/` et `MyDrive/projet-nlp-souss/predictions/v2/`
+   dans `data/predictions/v2/` (et, si besoin, le modèle dans `models/`), puis
+   lance `python scripts/comparer_modeles.py`.
 
 Le disque de Colab est effacé à la fermeture de la session : tout ce qui
 doit être gardé est écrit sur Drive.

@@ -15,8 +15,9 @@ QU'À l'évaluation par groupe (D8, D25).
 Sorties :
 - models/baseline_tfidf_lr.joblib : le modèle, le seuil et C ;
 - reports/resultats_baseline.md : scores, matrices de confusion, scores par
-  type de source et par site, mots influents, erreurs du test ;
-- data/predictions/baseline_{validation,test_naturel,test_archive}.jsonl :
+  type de source et par site, mots influents, erreurs du test, sur
+  test_naturel, test_naturel_2, leur réunion et test_archive ;
+- data/predictions/baseline_{validation,test_naturel,test_naturel_2,test_archive}.jsonl :
   probabilité et prédiction par article, pour scripts/comparer_modeles.py.
 
 Usage :
@@ -39,7 +40,8 @@ sys.path.insert(0, str(RACINE))
 
 from src.classification.baseline import preparer_texte, regle_mots_cles  # noqa: E402
 from src.classification.evaluation import (  # noqa: E402
-    SEUILS, ligne_scores, par_groupe, scores, tableau_erreurs, tableau_matrice)
+    JEUX_EVALUES, SEUILS, TESTS, ajouter_reunion, ligne_scores, par_groupe, scores,
+    tableau_erreurs, tableau_matrice)
 from src.preprocessing.normalisation import normaliser  # noqa: E402
 
 DOSSIER = RACINE / "data" / "annotated"
@@ -49,7 +51,6 @@ CHEMIN_RAPPORT = RACINE / "reports" / "resultats_baseline.md"
 DOSSIER_PREDICTIONS = RACINE / "data" / "predictions"
 
 VALEURS_C = [0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100]
-TESTS = ("test_naturel", "test_archive")
 # Noms de médias et formules de reprise (lemmes), pour le contrôle du style.
 MOTS_SITES = ["agrimaroc", "le360", "hespress", "telquel", "medias24", "snrtnews",
               "leseco", "challenge", "yabiladi", "map", "quotidien", "assabah",
@@ -99,18 +100,20 @@ def choisir_c_et_seuil(train, validation):
 
 def main() -> None:
     donnees = {s: charger(s) for s in ("train", "validation") + TESTS}
+    # Réunion des deux tests « flux réel » (test_naturel + test_naturel_2).
+    ajouter_reunion(donnees)
     train, validation = donnees["train"], donnees["validation"]
     r = []  # lignes du rapport
 
     # 1. Règle par mots-clés.
     pred_regle = {s: [int(regle_mots_cles(a["texte"])) for a in donnees[s]]
-                  for s in ("validation",) + TESTS}
+                  for s in ("validation",) + JEUX_EVALUES}
 
     # 2. TF-IDF + régression logistique : choix de C et du seuil.
     (f1_val, c, seuil), essais = choisir_c_et_seuil(train, validation)
     modele = creer_modele(c).fit([a["texte"] for a in train], [a["y"] for a in train])
     proba = {s: modele.predict_proba([a["texte"] for a in donnees[s]])[:, 1]
-             for s in ("validation",) + TESTS}
+             for s in ("validation",) + JEUX_EVALUES}
     pred_lr = {s: (proba[s] >= seuil).astype(int).tolist() for s in proba}
 
     CHEMIN_MODELE.parent.mkdir(exist_ok=True)
@@ -138,25 +141,25 @@ def main() -> None:
     for cv in VALEURS_C:
         f, _, s = max((e for e in essais if e[1] == cv), key=lambda e: e[0])
         r.append(f"| {cv} | {f:.2f} | {s} |")
-    r += ["", "La validation ne compte que 70 articles : ce choix reste approximatif.", ""]
+    r += ["", "La validation ne compte que 69 articles : ce choix reste approximatif.", ""]
 
     r += ["## 2. Scores globaux (classe pertinente)", "",
           "| jeu · modèle | articles | pertinents | précision | rappel | F1 |",
           "|---|---:|---:|---:|---:|---:|"]
-    for s in ("validation",) + TESTS:
+    for s in ("validation",) + JEUX_EVALUES:
         yv = [a["y"] for a in donnees[s]]
         r.append(ligne_scores(f"{s} · mots-clés", scores(yv, pred_regle[s])))
         r.append(ligne_scores(f"{s} · TF-IDF + LR", scores(yv, pred_lr[s])))
     r.append("")
 
     r += ["## 3. Matrices de confusion (tests)", ""]
-    for s in TESTS:
+    for s in JEUX_EVALUES:
         yv = [a["y"] for a in donnees[s]]
         for nom, pred in (("mots-clés", pred_regle[s]), ("TF-IDF + LR", pred_lr[s])):
             r += [f"**{s} · {nom}**", ""] + tableau_matrice(scores(yv, pred)) + [""]
 
     r += ["## 4. Scores par type de source et par site (D25)", ""]
-    for s in TESTS:
+    for s in JEUX_EVALUES:
         for nom, pred in (("mots-clés", pred_regle[s]), ("TF-IDF + LR", pred_lr[s])):
             r += [f"**{s} · {nom}**", ""] + par_groupe(donnees[s], pred, "type_source") + [""]
             r += par_groupe(donnees[s], pred, "source") + [""]
@@ -199,11 +202,11 @@ def main() -> None:
                 f.write(json.dumps({"id": a["id"], "proba": round(float(p), 4),
                                     "pred": int(yp)}) + "\n")
     print(f"C={c} seuil={seuil} F1 validation={f1_val:.2f}")
-    for s in TESTS:
+    for s in JEUX_EVALUES:
         yv = [a["y"] for a in donnees[s]]
         for nom, pred in (("mots-clés", pred_regle[s]), ("TF-IDF+LR", pred_lr[s])):
             sc = scores(yv, pred)
-            print(f"{s:13} {nom:10} P={sc['precision']:.2f} R={sc['rappel']:.2f} F1={sc['f1']:.2f}")
+            print(f"{s:19} {nom:10} P={sc['precision']:.2f} R={sc['rappel']:.2f} F1={sc['f1']:.2f}")
     print(f"Modèle : {CHEMIN_MODELE.relative_to(RACINE)} ; rapport : {CHEMIN_RAPPORT.relative_to(RACINE)}")
 
 
