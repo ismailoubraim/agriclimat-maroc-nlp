@@ -560,6 +560,39 @@ textes incomplets) et la procédure d'annotation.
   Drive ; la version 1 n'est pas écrasée. `scripts/comparer_modeles.py`
   compare la baseline, la v1 et la v2.
 
+### D34. Adoption de CamemBERT v2 après confirmation sur le flux (22/12/2026)
+- **Problème** : la règle fixée avant l'entraînement (F1 moyen de CamemBERT
+  supérieur à celui de la baseline de plus d'un écart-type) n'est **pas
+  respectée** sur test_naturel_reunis : 0,75 ± 0,13 contre 0,65
+  (0,75 − 0,13 = 0,62 < 0,65). Les graines varient beaucoup (0,63, 0,89,
+  0,72). Le modèle retenu sur la validation (graine 43) obtient 0,89, mais ce
+  chiffre seul ne suffit pas : on l'a choisi parmi trois.
+- **Décision** : confirmer sur des articles nouveaux avant d'adopter.
+  1. `scripts/classer_flux.py` classe avec les deux modèles tous les
+     articles gardés sans split (911 au 22/12/2026) et enregistre un champ
+     `prediction` (classe, probabilité, seuil, version de chaque modèle,
+     date). CamemBERT tourne sur CPU, avec la même entrée que le notebook et
+     le seuil de `parametres.json` ; vérifié sur la validation : écart de
+     probabilité au plus 0,0003 avec Colab, aucune classe différente.
+  2. Échantillon : les articles où les deux modèles sont en désaccord,
+     150 au plus, tirés au hasard (graine 42) et mélangés. Il n'y en a que
+     53 : tous sont pris.
+  3. Annotation par Claude Code, guide 1.3, à l'aveugle (numéro d'ordre,
+     `titre_propre` et `texte_propre` seulement, sans source ni
+     prédictions). Les annotations portent la marque
+     `echantillon: "desaccords_v2"` et ne reçoivent pas de split : ces
+     articles restent dans le flux, et aucun jeu de test n'est modifié.
+  4. **Règle fixée d'avance** : on adopte CamemBERT s'il a raison dans au
+     moins 2 désaccords sur 3 ; sinon on garde TF-IDF.
+- **Limite de l'aveugle** : les totaux (130 pertinents pour la baseline, 85
+  pour CamemBERT) laissaient deviner que la plupart des désaccords étaient
+  des « pertinent selon la baseline », sans dire lesquels.
+- **Résultat** : CamemBERT a raison **47 fois sur 53 (89 %)**, la baseline 6
+  fois. Règle respectée : **CamemBERT v2 (graine 43) est adopté**. Le
+  résultat tient même si l'on inverse les 5 cas limites (44 sur 53, 83 %).
+- **Portée de la mesure** : un désaccord n'évalue que les articles où les modèles
+  diffèrent ; il ne mesure ni les erreurs communes ni le rappel global.
+
 ---
 
 ## Avancement
@@ -1473,3 +1506,70 @@ l'utilisateur)
 - Copier les prédictions v1 et v2 de Drive dans `data/predictions/`, puis
   lancer `python scripts/comparer_modeles.py`.
 
+
+### 2026-12-22 — Module 2 : comparaison des trois modèles, classement du flux, adoption de CamemBERT v2
+
+**Ce qui a été fait**
+- **CamemBERT v2** entraîné sur Colab par l'utilisateur. Graine 43 retenue
+  (perte de validation 0,124, époque 7 sur 10, seuil 0,5). Les graines 42 et
+  44 se sont arrêtées tôt (7 et 8 époques).
+- **Comparaison** (`reports/comparaison_modeles.md`). Les prédictions de la
+  baseline, absentes de `data/predictions/`, ont été recréées par
+  `entrainer_baseline.py` (rapport identique).
+
+| jeu | baseline | v1 (moyenne) | v2 (moyenne) | v2 graine 43 |
+|---|---:|---:|---:|---:|
+| test_naturel (9 P / 120) | 0,67 | 0,63 ± 0,05 | 0,73 ± 0,20 | 0,89 |
+| test_naturel_2 (21 P / 250) | 0,64 | – | 0,76 ± 0,12 | 0,89 |
+| test_naturel_reunis (30 P / 370) | 0,65 | – | 0,75 ± 0,13 | 0,89 |
+| test_archive (39 P / 65) | 0,90 | 0,91 ± 0,04 | 0,92 ± 0,04 | 0,96 |
+
+  - **Règle fixée avant** (F1 moyen supérieur à la baseline de plus d'un
+    écart-type) : **non respectée**, 0,75 ± 0,13 contre 0,65. Le modèle
+    retenu sur la validation (graine 43) obtient 0,89 : on le confirme sur
+    des articles nouveaux avant de l'adopter (D34).
+  - Sur la réunion, la graine 43 fait 5 faux positifs et 2 faux négatifs
+    (baseline : 26 et 3). Sur les divergences entre la baseline et la v2,
+    CamemBERT v2 a raison 33 fois sur 39 (tous tests confondus). La baseline
+    garde l'avantage sur quelques sujets : biodiversité (faucon relâché),
+    financement des télécoms, Aïd Al-Adha, cannabis licite.
+- **Modèle en local** : copié par l'utilisateur dans `models/`, puis rangé
+  dans `models/camembert-pertinence-v2/` (non versionné, `.gitignore`).
+  `torch` 2.14 (CPU) et `transformers` 5.20 installés dans le `.venv` et
+  ajoutés à `requirements.txt`.
+- **`scripts/classer_flux.py`** : 911 articles du flux classés (environ
+  20 min sur CPU). Pertinents : **85 pour CamemBERT, 130 pour la baseline**,
+  81 en commun, 53 désaccords. Une seconde exécution ne trouve aucun article
+  à classer. Le script n'est pas encore dans le timer.
+- **Confirmation** (D34) : 53 désaccords annotés à l'aveugle, 4 pertinents.
+  **CamemBERT a raison 47 fois, la baseline 6 fois** : CamemBERT v2 est
+  adopté.
+  - Dans 46 cas, la baseline disait pertinent à tort : inflation, pouvoir
+    d'achat et carburants, tourisme, trafic aérien, CO2 des véhicules,
+    commande publique.
+  - Erreurs de CamemBERT : 3 faux positifs (faucon relâché, formation aux
+    droits environnementaux, pêche du poulpe : règles 6 et 14) et 3 faux
+    négatifs (alerte neige et fortes pluies à 0,47, juste sous le seuil ;
+    deux débats politiques avec un paragraphe sur l'agriculture ou le
+    cheptel).
+  - Cas limites notés dans la justification : forte houle avec alerte de la
+    DGM (P, règle 3), mer agitée sans alerte (NP), agences commerciales
+    d'un distributeur d'eau (NP), importations de viandes dans un discours
+    sur le pouvoir d'achat (NP), formation aux droits environnementaux (NP).
+- **Flux classé par CamemBERT, par source** (pertinents / articles) :
+  Agrimaroc 17/17, Le360 16/198, LesEco 9/112, La Vie Eco 8/63, TelQuel
+  8/121, Yabiladi 7/85, Medias24 5/38, MAP Express 4/36, Hespress FR 3/41,
+  SNRTnews 3/100, MAP Général 2/6, Aujourd'hui le Maroc 1/24, Challenge 1/45,
+  MAP Régional 1/21, MAP Economie 0/4.
+- **20 titres classés pertinents, tirés au hasard** : la plupart sont
+  justes (alertes neige, barrages, bassin du Sebou, avocat, huile d'olive,
+  agrumes, tourteaux). Environ 6 sur 20 semblent hors thème à la lecture du
+  titre : biodiversité (plan de financement, faucon, gazelle), pêche
+  maritime (poulpe), eau à l'étranger (Cameroun, Mauritanie). C'est le même
+  défaut que dans les désaccords : règles 1, 6 et 14 encore mal apprises
+  (estimation sur les titres, pas une annotation).
+
+**Prochaines étapes**
+- Décider s'il faut ajouter `classer_flux.py` au timer après la collecte.
+- Pistes pour les faux positifs (biodiversité, pêche, étranger) : quelques
+  exemples de plus dans train, pris parmi les articles déjà annotés.

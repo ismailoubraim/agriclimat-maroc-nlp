@@ -330,7 +330,26 @@ Il écrit `reports/comparaison_modeles.md` : scores des trois modèles sur
 `test_naturel`, `test_naturel_2`, leur réunion et `test_archive`, scores par
 type de source et par site, et articles où la baseline et CamemBERT v2
 divergent. CamemBERT v1 n'a pas de prédictions sur `test_naturel_2` (il a été
-entraîné avant).
+entraîné avant). Les prédictions de la baseline sont recréées par
+`python scripts/entrainer_baseline.py` (résultat identique).
+
+**Classement du flux** (en local, sur CPU) :
+
+```bash
+python scripts/classer_flux.py
+```
+
+Classe avec les deux modèles (baseline et CamemBERT v2) tous les articles
+gardés sans split qui n'ont pas encore de prédiction : le script est
+relançable et ne traite que les nouveaux articles. Il écrit dans chaque
+article un champ `prediction` (classe, probabilité, seuil et version de
+chaque modèle, date), sans toucher au champ `annotation`. CamemBERT lit le
+modèle dans `models/camembert-pertinence-v2/` (copié depuis Drive, non
+versionné) et son seuil dans `parametres.json`, avec la même entrée que le
+notebook. Il faut `torch` (version CPU) et `transformers`, voir
+`requirements.txt`. Comptez environ 1 s par article. Le script n'est pas
+encore dans le timer de collecte. Après confirmation sur des articles
+nouveaux (D34), CamemBERT v2 est le modèle retenu.
 
 ## Utilisation sur Google Colab
 
@@ -396,8 +415,10 @@ MyDrive/projet-nlp-souss/
    toucher à la version 1.
 4. En local : copie `MyDrive/projet-nlp-souss/predictions/camembert_*` (v1)
    dans `data/predictions/` et `MyDrive/projet-nlp-souss/predictions/v2/`
-   dans `data/predictions/v2/` (et, si besoin, le modèle dans `models/`), puis
-   lance `python scripts/comparer_modeles.py`.
+   dans `data/predictions/v2/`, et le contenu de
+   `MyDrive/projet-nlp-souss/models/camembert-pertinence-v2/` dans
+   `models/camembert-pertinence-v2/` (pour `classer_flux.py`), puis lance
+   `python scripts/comparer_modeles.py`.
 
 Le disque de Colab est effacé à la fermeture de la session : tout ce qui
 doit être gardé est écrit sur Drive.

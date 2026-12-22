@@ -20,5 +20,11 @@ streamlit>=1.40       # interface d'annotation (scripts/annoter.py)
 # --- Module 2 : classification (baseline) ---
 scikit-learn>=1.5     # TF-IDF + régression logistique (installe aussi joblib)
 
-# Les dépendances des modules suivants (transformers...) seront ajoutées au
-# fur et à mesure.
+# --- Module 2 : classement du flux par CamemBERT (scripts/classer_flux.py) ---
+# En local, torch en version CPU (bien plus léger que la version GPU) ; à
+# installer AVANT ce fichier :
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch>=2.4            # calcul du réseau de neurones
+transformers>=5.0     # chargement de CamemBERT et de son tokenizer
+
+# Les dépendances des modules suivants seront ajoutées au fur et à mesure.
