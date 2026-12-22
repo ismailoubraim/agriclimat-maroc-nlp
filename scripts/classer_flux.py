@@ -1,6 +1,7 @@
 """
 Classement du flux (module 2) : chaque nouvel article gardé reçoit la
-prédiction des DEUX modèles de pertinence.
+prédiction de pertinence de CamemBERT v2 (modèle adopté, D34) et, sauf avec
+--camembert-seul, celle de la baseline.
 
 Articles traités : statut "pretraite", sans split (donc hors jeux
 d'entraînement, de validation et de test) et pas encore classés (pas de champ
@@ -18,15 +19,17 @@ type_source, source, requete et la date ne sont jamais donnés aux modèles (D8)
 
 Champ écrit (le champ "annotation" n'est jamais touché) :
     prediction: {
-        baseline:  {classe, proba, seuil, version},
+        baseline:  {classe, proba, seuil, version},   (absent avec --camembert-seul)
         camembert: {classe, proba, seuil, version},
         date
     }
 
 Usage :
-    python scripts/classer_flux.py
+    python scripts/classer_flux.py                   # les deux modèles
+    python scripts/classer_flux.py --camembert-seul  # collecte quotidienne (timer)
 """
 
+import argparse
 import json
 import sys
 from datetime import datetime
@@ -57,11 +60,15 @@ def classe(proba: float, seuil: float) -> str:
     return "pertinent" if proba >= seuil else "non_pertinent"
 
 
-def charger_modeles():
-    """Charge les deux modèles et décrit leur version."""
+def charger_baseline() -> dict:
+    """Charge la baseline et décrit sa version."""
     base = joblib.load(CHEMIN_BASELINE)  # {"modele", "seuil", "C", ...}
     base["version"] = f"tfidf_lr C={base['C']}"
+    return base
 
+
+def charger_camembert() -> dict:
+    """Charge CamemBERT v2, son seuil et sa longueur maximale (parametres.json)."""
     params = json.loads((DOSSIER_CAMEMBERT / "parametres.json").read_text(encoding="utf-8"))
     tokenizer = AutoTokenizer.from_pretrained(DOSSIER_CAMEMBERT)
     modele = AutoModelForSequenceClassification.from_pretrained(DOSSIER_CAMEMBERT)
@@ -70,7 +77,7 @@ def charger_modeles():
                  "longueur_max": params["longueur_max"],
                  "version": f"camembert-pertinence-v{params['version']} "
                             f"graine {params['graine']} époque {params['epoque_retenue']}"}
-    return base, camembert
+    return camembert
 
 
 def probas_baseline(base: dict, articles: list[dict]) -> list[float]:
@@ -92,6 +99,11 @@ def probas_camembert(cam: dict, articles: list[dict]) -> list[float]:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--camembert-seul", action="store_true",
+                        help="ne pas classer avec la baseline (collecte quotidienne)")
+    args = parser.parse_args()
+
     collection = get_collection()
     champs = {"titre_propre": 1, "texte_propre": 1, "texte_normalise": 1}
     ids = [d["_id"] for d in collection.find(FILTRE, {"_id": 1})]
@@ -99,33 +111,36 @@ def main() -> None:
     if not ids:
         return
 
-    base, cam = charger_modeles()
-    print(f"baseline : {base['version']}, seuil {base['seuil']}")
-    print(f"CamemBERT : {cam['version']}, seuil {cam['seuil']} (CPU)")
+    modeles = {"camembert": charger_camembert()}
+    if not args.camembert_seul:
+        modeles["baseline"] = charger_baseline()
+    for nom, m in modeles.items():
+        print(f"{nom} : {m['version']}, seuil {m['seuil']}")
 
-    compte = {"baseline": 0, "camembert": 0}
+    # Progression sur une seule ligne dans un terminal, une ligne par lot
+    # dans un fichier journal (cron.log).
+    fin = "\r" if sys.stdout.isatty() else "\n"
+    compte = dict.fromkeys(modeles, 0)
     for debut in range(0, len(ids), TAILLE_LOT):
         articles = list(collection.find({"_id": {"$in": ids[debut:debut + TAILLE_LOT]}}, champs))
-        p_base = probas_baseline(base, articles)
-        p_cam = probas_camembert(cam, articles)
+        probas = {"camembert": probas_camembert(modeles["camembert"], articles)}
+        if "baseline" in modeles:
+            probas["baseline"] = probas_baseline(modeles["baseline"], articles)
         date = datetime.now()
-        for a, pb, pc in zip(articles, p_base, p_cam):
-            prediction = {
-                "baseline": {"classe": classe(pb, base["seuil"]), "proba": round(pb, 4),
-                             "seuil": base["seuil"], "version": base["version"]},
-                "camembert": {"classe": classe(pc, cam["seuil"]), "proba": round(pc, 4),
-                              "seuil": cam["seuil"], "version": cam["version"]},
-                "date": date,
-            }
-            for m in compte:
-                compte[m] += prediction[m]["classe"] == "pertinent"
+        for i, a in enumerate(articles):
+            prediction = {"date": date}
+            for nom, m in modeles.items():
+                p = probas[nom][i]
+                prediction[nom] = {"classe": classe(p, m["seuil"]), "proba": round(p, 4),
+                                   "seuil": m["seuil"], "version": m["version"]}
+                compte[nom] += prediction[nom]["classe"] == "pertinent"
             # $set sur le seul champ "prediction" : "annotation" reste intact.
             collection.update_one({"_id": a["_id"]}, {"$set": {"prediction": prediction}})
         fait = min(debut + TAILLE_LOT, len(ids))
-        print(f"  {fait}/{len(ids)} articles classés", end="\r", flush=True)
+        print(f"  {fait}/{len(ids)} articles classés", end=fin, flush=True)
 
-    print(f"\n{len(ids)} articles classés. Pertinents : baseline {compte['baseline']}, "
-          f"CamemBERT {compte['camembert']}")
+    resume = ", ".join(f"{nom} {n}" for nom, n in compte.items())
+    print(f"\n{len(ids)} articles classés. Pertinents : {resume}")
 
 
 if __name__ == "__main__":

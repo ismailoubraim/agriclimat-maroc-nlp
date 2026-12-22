@@ -15,8 +15,8 @@ thèmes et les résumés. Le projet ne comporte ni chatbot ni RAG.
 |---|--------|---------|------|
 | 0 | Constitution du corpus (RSS → texte complet → MongoDB) | `src/collect/` | ✅ fait |
 | 1 | Prétraitement (langue, nettoyage, segmentation, tokenisation, lemmatisation, mots vides, normalisation nombres/unités, statistiques) | `src/preprocessing/` | ✅ fait |
-| 2 | Classification de pertinence (TF-IDF + régression logistique, puis CamemBERT) | `src/classification/` | en cours (annotation) |
-| 3 | Classification du type d'événement | `src/classification/` | à faire |
+| 2 | Classification de pertinence (TF-IDF + régression logistique, puis CamemBERT) | `src/classification/` | ✅ fait (CamemBERT v2 adopté) |
+| 3 | Classification du type d'événement | `src/classification/` | en cours (guide et essai d'annotation) |
 | 4 | NER (génériques + BARRAGE, CULTURE, ORGANISME, QUANTITE) | `src/ner/` | à faire |
 | 5 | Extraction de faits structurés (barrage, indicateur, valeur, date) | `src/extraction/` | à faire |
 | 6 | Topic modeling (LDA vs BERTopic) et tonalité | `src/analysis/` | à faire |
@@ -98,11 +98,16 @@ python scripts/reextraire.py --simulation   # liste les articles ciblés
 python scripts/reextraire.py
 ```
 
-### Collecte et prétraitement automatiques (timer systemd)
+### Collecte, prétraitement et classement automatiques (timer systemd)
 
 Une fois par jour, à 19 h, un **timer systemd utilisateur** lance la collecte,
-puis le prétraitement (module 1) des nouveaux articles. `&&` fait que le
-prétraitement ne tourne que si la collecte n'a pas planté. Grâce à
+puis le prétraitement (module 1) des nouveaux articles, puis leur classement
+de pertinence par CamemBERT (`classer_flux.py --camembert-seul`, module 2).
+`&&` fait que le prétraitement ne tourne que si la collecte n'a pas planté.
+Le classement tourne dans tous les cas ; s'il échoue (modèle absent, manque
+de mémoire…), une ligne « ÉCHEC du classement » est écrite dans `cron.log`,
+mais le statut du service reste celui de la collecte : un échec du
+classement ne bloque pas la collecte (D35). Grâce à
 `Persistent=true`, une collecte manquée parce que le PC était éteint est
 **rattrapée au démarrage suivant** (ce que cron ne fait pas).
 
@@ -124,7 +129,7 @@ et retire l'ancienne tâche cron du projet.
 
 Les deux fichiers de journal :
 - `data/raw/cron.log` : la sortie de la **dernière** exécution seulement
-  (bilan de collecte puis bilan de prétraitement)
+  (bilan de collecte, de prétraitement puis de classement)
   (écrasée à chaque fois avec `>`). On y voit aussi un éventuel plantage
   complet du script.
 - `data/raw/collecte.log` : l'**historique** de toutes les collectes, bilans
@@ -347,9 +352,29 @@ chaque modèle, date), sans toucher au champ `annotation`. CamemBERT lit le
 modèle dans `models/camembert-pertinence-v2/` (copié depuis Drive, non
 versionné) et son seuil dans `parametres.json`, avec la même entrée que le
 notebook. Il faut `torch` (version CPU) et `transformers`, voir
-`requirements.txt`. Comptez environ 1 s par article. Le script n'est pas
-encore dans le timer de collecte. Après confirmation sur des articles
-nouveaux (D34), CamemBERT v2 est le modèle retenu.
+`requirements.txt`. Comptez environ 1 s par article. Après confirmation sur
+des articles nouveaux (D34), CamemBERT v2 est le modèle retenu ; la collecte
+quotidienne lance `python scripts/classer_flux.py --camembert-seul` (sans la
+baseline).
+
+**Vérification des positifs du flux** (D35) : les 85 articles du flux classés
+pertinents ont été annotés (précision 0,82). Les faux positifs portent un
+champ `negatif_difficile` (modèle, probabilité, date), à utiliser comme
+exemples négatifs pour une future v3 ; ils n'ont pas de split.
+
+## Module 3 : type d'événement
+
+**Guide** : [docs/guide_types_evenement.md](docs/guide_types_evenement.md).
+Chaque article pertinent reçoit une seule catégorie, celle de son sujet
+principal : `meteo_inondations`, `secheresse_ressources`,
+`infrastructures_eau`, `production_agricole`, `marches_prix`,
+`politiques_aides` ou `autre`. Des règles tranchent les cas à cheval sur deux
+catégories.
+
+L'étiquette est enregistrée dans l'article, champ `type_evenement` :
+`{categorie, justification, annotateur, date, version_guide}`. Un premier
+essai sur 50 articles pertinents du train sert à ajuster les catégories avant
+d'annoter davantage (D36).
 
 ## Utilisation sur Google Colab
 

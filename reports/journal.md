@@ -593,6 +593,40 @@ textes incomplets) et la procédure d'annotation.
 - **Portée de la mesure** : un désaccord n'évalue que les articles où les modèles
   diffèrent ; il ne mesure ni les erreurs communes ni le rappel global.
 
+### D35. Classement quotidien par CamemBERT et négatifs difficiles (22/12/2026)
+- **Collecte quotidienne** : le service systemd enchaîne collecte,
+  prétraitement puis `classer_flux.py --camembert-seul` (CamemBERT v2 seul,
+  la baseline n'est plus calculée). Le classement tourne même si la collecte
+  échoue (il ne traite que les articles prétraités pas encore classés). S'il
+  échoue, une ligne « ÉCHEC du classement » est écrite dans `cron.log`, et le
+  service renvoie le statut de la collecte : un échec du classement ne
+  bloque ni ne masque la collecte.
+- **Vérification des positifs** : tous les articles du flux classés
+  pertinents par CamemBERT sont annotés selon le guide 1.3 (à l'aveugle :
+  numéro, titre et texte), avec la marque `echantillon: "positifs_flux_v2"`.
+  Cela mesure la **précision réelle** sur le flux. Le rappel n'est pas
+  mesuré (il faudrait annoter des articles classés non pertinents).
+- **Négatifs difficiles** : les faux positifs reçoivent un champ
+  `negatif_difficile: {modele, proba, date}`. Ce sont des exemples négatifs
+  sur lesquels le modèle se trompe avec assurance ; ils serviront à une
+  future v3. Ils n'ont pas de split : aucun jeu de test n'est modifié, et le
+  modèle n'est pas réentraîné.
+
+### D36. Module 3 : guide des types d'événement (22/12/2026)
+- **Catégories** (une seule par article pertinent, selon le sujet
+  principal) : `meteo_inondations`, `secheresse_ressources`,
+  `infrastructures_eau`, `production_agricole`, `marches_prix`,
+  `politiques_aides`, `autre`. Guide `docs/guide_types_evenement.md`,
+  version 1.0, règles A à J pour les cas à cheval (le sujet plutôt que les
+  causes ; épisode ou état ; niveau de l'eau ou ouvrage ; production ou
+  vente ; décision publique ou résultat concret ; recherche ; entreprises ;
+  accords ; articles à plusieurs sujets).
+- **Champ** : `type_evenement: {categorie, justification, annotateur, date,
+  version_guide}`.
+- **Essai** avant d'annoter davantage : 50 articles pertinents du train,
+  tirés au hasard (graine 42, tri par URL), annotés à l'aveugle par Claude
+  Code. Les catégories seront ajustées d'après cet essai (guide 1.1).
+
 ---
 
 ## Avancement
@@ -1573,3 +1607,71 @@ l'utilisateur)
 - Décider s'il faut ajouter `classer_flux.py` au timer après la collecte.
 - Pistes pour les faux positifs (biodiversité, pêche, étranger) : quelques
   exemples de plus dans train, pris parmi les articles déjà annotés.
+
+### 2026-12-22 — Module 2 terminé (classement quotidien, précision réelle) et module 3 (guide, essai)
+
+**Ce qui a été fait**
+- **Module 2 validé** par l'utilisateur, CamemBERT v2 adopté.
+- **Classement quotidien** (D35) : option `--camembert-seul` ajoutée à
+  `classer_flux.py` ; `installer_collecte_systemd.sh` ajoute le classement
+  après le prétraitement, et le service est réinstallé. Testé : les trois
+  cas (tout réussit, le classement échoue, la collecte échoue) donnent le bon
+  statut et le bon journal ; `systemd-analyze verify` ne signale rien ; le
+  classement seul, hors terminal, écrit une ligne par lot. Premier passage
+  réel : 23/12 à 19 h.
+- **Précision réelle de CamemBERT sur le flux** : 85 articles classés
+  pertinents, dont 81 annotés à l'aveugle aujourd'hui (les 4 autres
+  l'étaient déjà par la confirmation de D34). **70 vrais positifs, 15 faux
+  positifs : précision 0,82**, proche de celle des jeux de test (0,85 sur la
+  réunion).
+  - Types d'erreurs : énergie et biodiversité (règle 6) 9 ; pêche maritime
+    (règle 14) 3 ; étranger (règle 1) 2 (choléra au Cameroun, poisson en
+    Mauritanie) ; aménagement d'une corniche 1 (proba 0,53).
+  - Les 15 erreurs ne font qu'une dizaine de sujets : la même dépêche est
+    reprise par plusieurs sites (raccordement éolien de l'ONEE 3 fois, faucon
+    relâché 2 fois, gazelles de Sidi Ifni 2 fois).
+  - Piste : 7 faux positifs sur 15 viennent d'organismes dont le nom contient
+    « Eau(x) » (ANEF, Agence nationale des **Eaux** et Forêts ; ONEE, Office
+    national de l'électricité et de l'**eau** potable). Le modèle semble
+    réagir au mot plutôt qu'au sujet.
+  - Les 15 faux positifs sont marqués `negatif_difficile`.
+  - Par source (vrais / classés) : Agrimaroc 17/17, Le360 11/16, LesEco 8/9,
+    TelQuel 8/8, La Vie Eco 7/8, Yabiladi 4/7, Medias24 3/5, MAP Express 2/4,
+    Hespress FR 3/3, SNRTnews 3/3, MAP Général 2/2, Challenge 1/1,
+    Aujourd'hui le Maroc 1/1, MAP Régional 0/1.
+  - Cas limites tranchés dans la justification : tribune d'Acwa avec un
+    paragraphe sur le dessalement (P, règle 5), financement d'ARMA pour sa
+    filiale de traitement de l'eau (P), relevés de pluie des dernières 24 h
+    (P, règle 3), Conseil des ministres avec un paragraphe sur le cheptel et
+    la campagne (P).
+- **Module 3** (D36) : guide `docs/guide_types_evenement.md` (version 1.0)
+  et essai sur 50 articles pertinents du train.
+
+| catégorie | articles | dont hésitants |
+|---|---:|---:|
+| production_agricole | 13 | 8 |
+| politiques_aides | 12 | 6 |
+| secheresse_ressources | 10 | 0 |
+| infrastructures_eau | 9 | 3 |
+| marches_prix | 5 | 1 |
+| meteo_inondations | 1 | 0 |
+| autre | 0 | 0 |
+
+  - 18 articles hésitants sur 50. `politiques_aides` est en jeu dans 12
+    hésitations : une politique peut porter sur n'importe quel thème
+    (mesures pour la campagne, subvention au cheptel, plan de l'ONEE, prêt de
+    la BEI). Viennent ensuite `production_agricole` contre
+    `secheresse_ressources` (3 : effet de la sécheresse sur la campagne).
+  - Contradiction trouvée dans le guide : un prêt pour un ouvrage d'eau
+    potable relève de la règle C (`infrastructures_eau`) et de la règle H
+    (`politiques_aides`).
+  - `autre` : 0 %. Un seul cas mal décrit par les catégories : l'impact
+    social de la sécheresse sur des coopératives de femmes.
+  - `meteo_inondations` : 1 seul article sur 50 dans le train, alors que les
+    alertes et épisodes météo sont nombreux dans le flux (11 des 70 vrais
+    positifs vérifiés). L'échantillon du train ne représente pas le flux.
+
+**Prochaines étapes**
+- Décider des modifications des catégories (propositions faites à
+  l'utilisateur), passer le guide en version 1.1, puis annoter davantage.
+- Suivre le premier classement automatique (23/12 à 19 h, `cron.log`).
