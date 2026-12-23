@@ -20,6 +20,10 @@ doivent JAMAIS servir de caractéristiques au modèle : un classifieur
 apprendrait alors la provenance au lieu du sujet. Les caractéristiques
 viennent seulement de titre_propre, texte_propre ou texte_normalise.
 
+Module 3 : les articles annotés par type d'événement vont dans
+types_train.jsonl, types_validation.jsonl et types_test.jsonl (champ
+split_m3) ; l'étiquette est la catégorie.
+
 Seuls les articles gardés (statut "pretraite") sont exportés. Un article
 annoté peut être écarté plus tard par le prétraitement (ex. version 4 : trois
 articles réduits à leur titre une fois la signature du média retirée) ; il
@@ -48,33 +52,42 @@ SPLITS = ("train", "validation", "test_naturel", "test_naturel_2", "test_archive
 CHAMPS = {
     "titre_propre": 1, "texte_propre": 1, "texte_normalise": 1,
     "annotation.etiquette": 1, "type_source": 1, "source": 1,
+    "type_evenement.categorie": 1,
 }
+
+
+def exporter(col, chemin: Path, filtre: dict, etiquette) -> Counter:
+    """Écrit un fichier JSON Lines ; etiquette(doc) donne l'étiquette de l'article."""
+    # Tri par identifiant : le fichier est le même d'un export à l'autre.
+    docs = col.find({**filtre, "statut": "pretraite"}, CHAMPS).sort("_id", 1)
+    compte = Counter()
+    with chemin.open("w", encoding="utf-8") as f:
+        for d in docs:
+            ligne = {
+                "id": str(d["_id"]),
+                "titre_propre": d["titre_propre"],
+                "texte_propre": d.get("texte_propre", ""),
+                "texte_normalise": d.get("texte_normalise", ""),
+                "etiquette": etiquette(d),
+                # Évaluation par groupe seulement, jamais une caractéristique.
+                "type_source": d["type_source"],
+                "source": d["source"],
+            }
+            f.write(json.dumps(ligne, ensure_ascii=False) + "\n")
+            compte[ligne["etiquette"]] += 1
+    print(f"{chemin.relative_to(RACINE)} : {sum(compte.values())} articles {dict(compte)}")
+    return compte
 
 
 def main() -> None:
     col = get_collection()
     DOSSIER.mkdir(parents=True, exist_ok=True)
-    for split in SPLITS:
-        # Tri par identifiant : le fichier est le même d'un export à l'autre.
-        docs = col.find({"split": split, "statut": "pretraite"}, CHAMPS).sort("_id", 1)
-        chemin = DOSSIER / f"{split}.jsonl"
-        compte = Counter()
-        with chemin.open("w", encoding="utf-8") as f:
-            for d in docs:
-                ligne = {
-                    "id": str(d["_id"]),
-                    "titre_propre": d["titre_propre"],
-                    "texte_propre": d.get("texte_propre", ""),
-                    "texte_normalise": d.get("texte_normalise", ""),
-                    "etiquette": d["annotation"]["etiquette"],
-                    # Évaluation par groupe seulement, jamais une caractéristique.
-                    "type_source": d["type_source"],
-                    "source": d["source"],
-                }
-                f.write(json.dumps(ligne, ensure_ascii=False) + "\n")
-                compte[ligne["etiquette"]] += 1
-        print(f"{chemin.relative_to(RACINE)} : {sum(compte.values())} articles "
-              f"({compte['pertinent']} pertinents, {compte['non_pertinent']} non pertinents)")
+    for split in SPLITS:  # module 2 : pertinence
+        exporter(col, DOSSIER / f"{split}.jsonl", {"split": split},
+                 lambda d: d["annotation"]["etiquette"])
+    for split in ("train", "validation", "test"):  # module 3 : type d'événement
+        exporter(col, DOSSIER / f"types_{split}.jsonl", {"split_m3": split},
+                 lambda d: d["type_evenement"]["categorie"])
 
 
 if __name__ == "__main__":

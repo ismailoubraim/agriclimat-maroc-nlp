@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Installe la collecte automatique (collecte, prétraitement puis classement de
-# pertinence par CamemBERT) sous forme de timer systemd UTILISATEUR, à la
-# place de la tâche cron (voir D29 et D35 dans reports/journal.md).
+# Installe la chaîne quotidienne (scripts/chaine_quotidienne.sh : collecte,
+# prétraitement, analyse, transfert MySQL) sous forme de timer systemd
+# UTILISATEUR, à la place de la tâche cron (D29, D35 et D42 du journal).
 #
 # Pourquoi : cron ne rattrape pas une exécution manquée quand l'ordinateur
 # est éteint. Avec Persistent=true, systemd lance la collecte manquée dès le
@@ -32,7 +32,7 @@ mkdir -p "$DOSSIER_UNITES"
 # Service : ce qui est exécuté (une seule fois, puis il s'arrête).
 cat > "$DOSSIER_UNITES/collecte-nlp-souss.service" <<EOF
 [Unit]
-Description=Projet NLP Souss : collecte RSS, prétraitement et classement
+Description=Projet NLP Souss : collecte RSS, analyse et transfert MySQL
 # Attendre que le réseau soit disponible.
 After=network-online.target
 Wants=network-online.target
@@ -40,16 +40,9 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory=$PROJET
-# Les trois étapes écrivent dans cron.log.
-# 1. collecte puis prétraitement : le prétraitement ne tourne que si la
-#    collecte a réussi (&&) ;
-# 2. classement de pertinence par CamemBERT (D35) : il tourne dans tous les
-#    cas (il ne traite que les articles prétraités pas encore classés). S'il
-#    échoue, une ligne le signale dans cron.log, mais le statut du service
-#    reste celui de la collecte (exit \$\$statut) : un échec du classement ne
-#    bloque ni ne masque la collecte.
-# (\$\$ dans un fichier systemd = un \$ pour bash.)
-ExecStart=/bin/bash -c '(.venv/bin/python scripts/collecter.py && .venv/bin/python scripts/pretraiter.py) > data/raw/cron.log 2>&1; statut=\$\$?; .venv/bin/python scripts/classer_flux.py --camembert-seul >> data/raw/cron.log 2>&1 || echo "ÉCHEC du classement (collecte non touchée)" >> data/raw/cron.log; exit \$\$statut'
+# Toutes les étapes (collecte, prétraitement, modules 2 à 6, MySQL) sont dans
+# ce script : un échec de l'analyse ne bloque pas la collecte (D35, D42).
+ExecStart=/bin/bash scripts/chaine_quotidienne.sh
 EOF
 
 # Timer : quand lancer le service.

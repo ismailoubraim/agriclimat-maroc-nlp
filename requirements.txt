@@ -14,8 +14,8 @@ spacy>=3.8,<3.9       # tokenisation, lemmatisation
 #   python -m spacy download fr_core_news_sm
 fr_core_news_sm @ https://github.com/explosion/spacy-models/releases/download/fr_core_news_sm-3.8.0/fr_core_news_sm-3.8.0-py3-none-any.whl
 
-# --- Module 2 : annotation (et plus tard le tableau de bord) ---
-streamlit>=1.40       # interface d'annotation (scripts/annoter.py)
+# --- Module 2 : annotation, et dashboard ---
+streamlit>=1.40       # scripts/annoter.py et dashboard/app.py
 
 # --- Module 2 : classification (baseline) ---
 scikit-learn>=1.5     # TF-IDF + régression logistique (installe aussi joblib)
@@ -27,4 +27,17 @@ scikit-learn>=1.5     # TF-IDF + régression logistique (installe aussi joblib)
 torch>=2.4            # calcul du réseau de neurones
 transformers>=5.0     # chargement de CamemBERT et de son tokenizer
 
-# Les dépendances des modules suivants seront ajoutées au fur et à mesure.
+# --- Modules 3 et 4 : zero-shot NLI et CamemBERT NER ---
+sentencepiece>=0.2    # tokenizers de mDeBERTa et de camembert-ner
+protobuf>=4.0         # lecture de ces tokenizers
+
+# --- Module 6 : thèmes ---
+gensim>=4.4           # LDA
+bertopic>=0.17        # BERTopic (installe aussi umap-learn et hdbscan)
+sentence-transformers>=5.0   # vecteurs de phrases pour BERTopic
+
+# --- Résultats structurés et dashboard ---
+pymysql>=1.1          # client MySQL
+cryptography>=42      # connexion chiffrée demandée par MySQL 8
+pandas>=2.0
+plotly>=6.0           # graphiques du dashboard

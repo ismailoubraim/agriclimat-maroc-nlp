@@ -627,6 +627,69 @@ textes incomplets) et la procédure d'annotation.
   tirés au hasard (graine 42, tri par URL), annotés à l'aveugle par Claude
   Code. Les catégories seront ajustées d'après cet essai (guide 1.1).
 
+### D37. Module 3 : guide 1.1 et jeux propres au module (23/12/2026)
+- **Guide 1.1** : les cinq propositions tirées de l'essai sont adoptées par
+  Claude Code, l'utilisateur ayant demandé de terminer sans validation entre
+  les étapes. `politiques_aides` est réduit aux cadres généraux ; financer un
+  ouvrage précis relève de `infrastructures_eau` ; sécheresse vue par les
+  cultures ou par la ressource : règle K ; un colloque suit son thème.
+- **`split_m3`** : jeux séparés de ceux du module 2 (champ `split` intact).
+  Les articles qui racontent le même événement (titres et textes proches,
+  5 jours d'écart au plus) reçoivent un `groupe_evenement` et restent dans un
+  seul jeu. Sinon le test contiendrait des quasi-copies du train.
+
+### D38. Module 3 : modèle retenu (23/12/2026)
+- **Choix** : TF-IDF + régression logistique (C = 0,3), retenu sur la
+  validation (F1 macro 0,92, contre 0,49 pour le zero-shot NLI et 0,05 pour la
+  catégorie majoritaire). C'est aussi le modèle le plus léger : il classe un
+  article en une fraction de seconde.
+- **Application** : `scripts/classer_types.py`, champ `prediction_type`,
+  seulement pour les articles pertinents non annotés. L'annotation reste
+  prioritaire.
+- CamemBERT pourra le remplacer s'il fait mieux sur la validation, en moyenne
+  sur 3 graines (`notebooks/03_camembert_types.ipynb`, pas encore lancé).
+
+
+### D39. Module 4 : CamemBERT NER complété par des dictionnaires (23/12/2026)
+- **Choix** : `Jean-Baptiste/camembert-ner`, meilleur que spaCy sur les 20
+  articles de réglage (F1 0,50 contre 0,46), complété par
+  `config/dictionnaires.yaml` et quelques motifs.
+- **Pourquoi des dictionnaires** : un modèle générique ne connaît ni les
+  barrages ni les cultures (F1 0 sur ces deux types), et ils donnent un seul
+  nom aux variantes (« Ben Tachfine », « Ibn Tachfin »).
+- **`region_souss`** : une phrase doit apporter une information sur un lieu ou
+  un barrage de la région. Une énumération de 4 lieux ou plus ne compte pas,
+  sauf pour la météo.
+
+### D40. Module 5 : règles, avec phrase source (23/12/2026)
+- **Choix** : des règles lisibles (nombre + unité → indicateur, puis sujet,
+  date et lieu les plus proches), sur `texte_propre`.
+- La phrase source est toujours gardée. La date du fait reste vide si elle
+  n'est pas écrite ; la date de publication reste à part.
+- **Limite acceptée** : le sujet est souvent faux (voir les scores). Le
+  dashboard affiche un avertissement et la phrase source à côté du chiffre.
+
+### D41. Module 6 : BERTopic (23/12/2026)
+- **Choix** : BERTopic (14 thèmes) plutôt que LDA (8 thèmes) : meilleur en
+  cohérence, en stabilité et à la lecture.
+- **Prix à payer** : environ 80 articles sur 371 sont jugés « sans thème » par
+  BERTopic. On les rattache au thème le plus proche, donc leur thème est moins sûr.
+- **Modèle fixe** : un nouvel article va au thème le plus proche, sans
+  réentraînement. Les noms (`config/themes.yaml`) restent valables, mais un
+  sujet vraiment nouveau ne créera pas de thème.
+
+### D42. MySQL dans Docker, dashboard et chaîne quotidienne (23/12/2026)
+- **MySQL 8.4 dans un conteneur** (port 3307, volume gardé, redémarrage
+  automatique) : le MySQL de la machine demande un mot de passe administrateur.
+  `sql/creer_utilisateur.sql` permet d'y revenir en changeant `.env`.
+- **Transfert** : une transaction ; l'article est mis à jour, ses entités, faits
+  et thème sont remplacés. Pas de texte complet, seulement 300 caractères.
+- **Dashboard** : lit MySQL ; les scores sont lus dans les rapports, jamais
+  recopiés. Flux et archive sont séparés, les reprises ne sont pas comptées.
+- **Chaîne quotidienne** : un script (`scripts/chaine_quotidienne.sh`) lancé
+  par le timer. Un échec d'analyse écrit « ÉCHEC » et n'empêche ni la collecte
+  ni les étapes suivantes.
+
 ---
 
 ## Avancement
@@ -1675,3 +1738,114 @@ l'utilisateur)
 - Décider des modifications des catégories (propositions faites à
   l'utilisateur), passer le guide en version 1.1, puis annoter davantage.
 - Suivre le premier classement automatique (23/12 à 19 h, `cron.log`).
+
+### 2026-12-23 — Modules 3 à 6, MySQL, dashboard, chaîne quotidienne et rapport
+
+**Étape 1 : module 3, type d'événement**
+- Guide 1.1 (D37). Les 322 articles pertinents restants sont annotés à
+  l'aveugle, et les 50 de l'essai relus avec le guide 1.1 (5 changent de
+  catégorie). 372 articles : production_agricole 123, secheresse_ressources
+  70, infrastructures_eau 53, marches_prix 46, politiques_aides 44,
+  meteo_inondations 35, autre 1. 85 étaient hésitants.
+- `split_m3` : train 232, validation 45, test 95 ; 314 événements, dont 20
+  avec plusieurs articles. L'export de validation a 44 articles, car un
+  article n'est pas au statut `pretraite`.
+- Comparaison (`reports/resultats_types.md`) :
+
+| modèle | F1 macro validation | F1 macro test | exactitude test |
+|---|---:|---:|---:|
+| catégorie majoritaire | 0,05 | 0,09 | 0,37 |
+| **TF-IDF + régression logistique** | 0,92 | **0,75** | 0,73 |
+| zero-shot NLI | 0,49 | 0,45 | 0,47 |
+
+- Intervalle à 95 % de l'exactitude sur le test : 0,63 à 0,81. La validation
+  (44 articles) était trop optimiste.
+- Points faibles : `politiques_aides` (précision 0,42 : 9 articles de
+  production agricole y sont rangés à tort) et `secheresse_ressources` (rappel
+  0,47 : 6 articles partent vers `infrastructures_eau`).
+- Aucun article à prédire pour l'instant : tous les articles pertinents sont
+  annotés. Le modèle servira aux nouveaux articles du flux.
+
+
+**Étape 2 : module 4, entités**
+- Guide `docs/guide_entites_faits.md`. 60 articles annotés avant de lancer un
+  modèle (titre + 3 500 premiers caractères) : 20 pour les réglages, 40 pour le
+  test. Règles et dictionnaires figés avant le test, lancé une seule fois.
+- Scores sur le test (318 noms annotés) :
+
+| modèle | LIEU | BARRAGE | ORGANISME | CULTURE | ensemble |
+|---|---:|---:|---:|---:|---:|
+| spaCy seul (F1) | 0,68 | 0,00 | 0,46 | 0,00 | 0,49 |
+| CamemBERT NER seul (F1) | 0,76 | 0,00 | 0,58 | 0,00 | 0,58 |
+| CamemBERT NER + dictionnaires (F1) | 0,89 | 0,97 | 0,87 | 0,96 | **0,91** |
+
+- `region_souss` : précision 1,00, rappel 0,83 (5 articles trouvés sur 6). Six
+  cas positifs seulement : la mesure est fragile.
+- **Biais à signaler** : le même annotateur (Claude Code) a lu les textes du
+  test pour les annoter, puis écrit les dictionnaires. Scores sans doute un peu
+  optimistes.
+
+**Étape 3 : module 5, faits chiffrés**
+
+| jeu | faits | mesure | précision | rappel | F1 |
+|---|---:|---|---:|---:|---:|
+| réglage (20 articles) | 92 | fait complet | 0,79 | 0,77 | 0,78 |
+| test (40 articles) | 165 | noyau (indicateur, valeur, unité) | 0,89 | 0,81 | 0,85 |
+| test (40 articles) | 165 | **fait complet** | **0,38** | **0,35** | **0,36** |
+
+- Grosse chute entre réglage et test : les règles de sujet étaient trop
+  ajustées aux 20 articles de réglage. Le chiffre est en général juste, mais le
+  sujet ne l'est que 6 fois sur 10 (date 0,89, lieu 0,92).
+- Erreurs types : mot générique au lieu du vrai sujet (« budget » au lieu de
+  « irrigation ») ; décalage dans les listes (« X à 63,5 %, Y à 85,6 % ») ;
+  tableaux par barrage non lus ; eau dessalée prise pour l'eau d'un barrage.
+- Aucune correction après le test : il faudrait un nouveau jeu pour la mesurer.
+
+**Entités et faits sur tous les articles pertinents**
+- `scripts/extraire_entites_faits.py` lit le texte complet des 371 articles
+  pertinents prétraités : 4 020 entités, 2 139 faits, 51 articles sur
+  Souss-Massa, 0 erreur.
+- À la relecture, quelques faits absurdes : une dotation par habitant prise
+  pour le volume d'un barrage ; 569 milliards de m³, erreur d'écriture déjà
+  présente dans l'article. La phrase source permet de les voir.
+
+
+**Étape 4 : module 6, thèmes** (`reports/comparaison_themes.md`)
+
+| méthode | thèmes (3 graines) | cohérence NPMI | stabilité |
+|---|---|---|---:|
+| LDA | 8 / 8 / 8 | 0,213 / 0,159 / 0,202 | 0,39 |
+| BERTopic | 14 / 11 / 14 | 0,287 / 0,289 / 0,288 | 0,68 |
+
+- Premier essai de BERTopic inutilisable : 2 thèmes, et accents supprimés
+  (langue par défaut : anglais). Quatre réglages essayés ensuite, comme pour LDA.
+- 14 thèmes nommés ; deux portent le même nom (« Remplissage des barrages »)
+  et sont réunis dans le dashboard. Évolution par mois dans le dashboard.
+- L'archive a été choisie surtout par mots-clés : cette évolution ne reflète
+  pas toute l'actualité.
+
+**Étapes 5 à 7 : MySQL, dashboard, automatisation** (D42)
+- **MySQL** : transfert lancé plusieurs fois de suite, mêmes nombres, aucun
+  doublon ; il marche aussi après un redémarrage du conteneur (il a fallu
+  ajouter le paquet `cryptography`).
+- **Dashboard** : `streamlit run dashboard/app.py`. Six pages ouvertes dans un
+  navigateur avec les vraies données, puis testées avec chaque choix de la
+  barre latérale (tous, flux, archive) : aucune erreur. Filtres de recherche
+  testés.
+- **Chaîne, cas d'échec** (programmes simulés) : quand une étape d'analyse
+  échoue, les autres tournent et le statut reste 0 ; quand la collecte échoue,
+  le statut est 1 et l'analyse tourne quand même.
+- **Chaîne réelle** lancée par le service le 23/12 à 17 h 52, terminée à
+  18 h 10 : 235 nouveaux articles classés, 20 pertinents, 105 faits. MySQL passe
+  à 391 articles.
+- **À surveiller** : sur ces 20 articles, la probabilité de la catégorie est
+  basse (0,18 à 0,29), et la pollution d'un oued est rangée dans la météo. Trois
+  articles au moins parlent de pêche ou d'aquaculture en mer, hors du guide de
+  pertinence selon la règle 14 : à relire.
+
+
+**Étape 8 : rapport** : `reports/rapport.md`.
+
+**À faire** : lancer `notebooks/03_camembert_types.ipynb` sur Colab ; relire un
+échantillon de types, d'entités et de faits (aucune relecture humaine pour ces
+modules) ; améliorer le sujet des faits, avec un nouveau jeu de test.

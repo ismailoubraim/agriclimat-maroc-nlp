@@ -1,0 +1,21 @@
+# Thèmes du module 6. Noms choisis après lecture des mots et des titres
+# typiques (reports/comparaison_themes.md). Si scripts/comparer_themes.py est
+# relancé, le modèle change : relire les thèmes, corriger les noms et
+# augmenter "version" (attribuer_themes.py refera alors toutes les attributions).
+methode: bertopic
+version: 1
+noms:
+  0: Remplissage des barrages      # les thèmes 0 et 5 parlent de la même chose :
+  1: Sécheresse et climat
+  2: Campagne agricole et céréales
+  3: Stress hydrique et politique de l'eau
+  4: Exportations de fruits et légumes
+  5: Remplissage des barrages      # même nom, donc réunis dans le dashboard
+  6: Neige, pluie et vent
+  7: Aïd al-Adha et cheptel
+  8: Élevage et aides aux éleveurs
+  9: Génération Green et développement rural
+  10: Prix et politique agricole
+  11: Eau et inondations à Casablanca
+  12: Stations de dessalement
+  13: Agriculture, recherche et sols

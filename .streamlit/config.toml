@@ -1,0 +1,7 @@
+# Apparence du dashboard (les graphiques sont prévus pour un fond clair).
+[theme]
+base = "light"
+primaryColor = "#257de0"
+
+[browser]
+gatherUsageStats = false

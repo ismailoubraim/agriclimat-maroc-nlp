@@ -6,8 +6,8 @@ extrait de l'information sur l'eau (barrages, nappes, dessalement), le climat
 (sécheresse, pluies) et l'agriculture dans la région Souss-Massa.
 
 **Livrable final : un tableau de bord Streamlit** (dossier `dashboard/`) qui lit
-directement la base MongoDB et présente les articles, les faits extraits, les
-thèmes et les résumés. Le projet ne comporte ni chatbot ni RAG.
+les résultats dans MySQL et présente les articles, les entités, les faits
+chiffrés et les thèmes. Le projet ne comporte ni chatbot ni RAG.
 
 ## Modules du pipeline
 
@@ -16,16 +16,19 @@ thèmes et les résumés. Le projet ne comporte ni chatbot ni RAG.
 | 0 | Constitution du corpus (RSS → texte complet → MongoDB) | `src/collect/` | ✅ fait |
 | 1 | Prétraitement (langue, nettoyage, segmentation, tokenisation, lemmatisation, mots vides, normalisation nombres/unités, statistiques) | `src/preprocessing/` | ✅ fait |
 | 2 | Classification de pertinence (TF-IDF + régression logistique, puis CamemBERT) | `src/classification/` | ✅ fait (CamemBERT v2 adopté) |
-| 3 | Classification du type d'événement | `src/classification/` | en cours (guide et essai d'annotation) |
-| 4 | NER (génériques + BARRAGE, CULTURE, ORGANISME, QUANTITE) | `src/ner/` | à faire |
-| 5 | Extraction de faits structurés (barrage, indicateur, valeur, date) | `src/extraction/` | à faire |
-| 6 | Topic modeling (LDA vs BERTopic) et tonalité | `src/analysis/` | à faire |
-| 7 | Résumé automatique | `src/analysis/` | à faire |
-| – | Tableau de bord Streamlit (livrable) | `dashboard/` | à faire |
+| 3 | Classification du type d'événement | `src/classification/` | ✅ fait (notebook CamemBERT à lancer sur Colab) |
+| 4 | Entités : LIEU, BARRAGE, ORGANISME, CULTURE, et `region_souss` | `src/ner/` | ✅ fait |
+| 5 | Faits chiffrés (sujet, indicateur, valeur, unité, date, lieu, phrase source) | `src/extraction/` | ✅ fait |
+| 6 | Thèmes (LDA et BERTopic) | `src/analysis/` | ✅ fait (BERTopic) |
+| – | Base MySQL des résultats | `sql/`, `src/pipeline/` | ✅ fait |
+| – | Tableau de bord Streamlit (livrable) | `dashboard/` | ✅ fait |
 
-**Stockage** : MongoDB (local) pour les articles, les textes nettoyés et les
-annotations ; MySQL (local) pour les résultats structurés finaux (faits,
-entités, événements), avec un schéma défini après les modules 4 et 5.
+Le rapport du projet est dans [reports/rapport.md](reports/rapport.md), le
+détail des choix dans [reports/journal.md](reports/journal.md).
+
+**Stockage** : MongoDB (local) pour les articles, les textes nettoyés, les
+annotations et les prédictions ; MySQL (local) pour les résultats structurés
+lus par le dashboard, sans texte complet.
 
 Chaque module met à jour le champ `statut` des articles dans MongoDB
 (`brut` → étapes suivantes), ce qui permet de reprendre le traitement là où il
@@ -35,7 +38,7 @@ s'est arrêté.
 
 ```
 projet-nlp-souss/
-├── config/sources.yaml     # flux RSS et mots-clés (à modifier librement)
+├── config/                 # sources.yaml (flux), dictionnaires.yaml (entités), themes.yaml (noms)
 ├── data/
 │   ├── raw/                # journaux de collecte (collecte.log)
 │   ├── processed/
@@ -45,16 +48,15 @@ projet-nlp-souss/
 │   ├── config.py           # chemins, lecture de .env et de sources.yaml
 │   ├── collect/            # module 0
 │   └── preprocessing/ classification/ ner/ extraction/ analysis/ pipeline/
-├── scripts/
-│   ├── collecter.py        # lance la collecte
-│   └── verifier_corpus.py  # statistiques du corpus
+├── scripts/                # commandes à lancer (décrites plus bas)
+├── sql/                    # schéma MySQL
 ├── notebooks/  models/  dashboard/  reports/
 ├── requirements.txt  pyproject.toml  .env.example
 ```
 
 ## Installation (en local)
 
-Prérequis : Python ≥ 3.10 et MongoDB installé en local.
+Prérequis : Python ≥ 3.10, MongoDB installé en local et Docker (pour MySQL).
 
 ```bash
 # 1. Environnement virtuel
@@ -98,18 +100,20 @@ python scripts/reextraire.py --simulation   # liste les articles ciblés
 python scripts/reextraire.py
 ```
 
-### Collecte, prétraitement et classement automatiques (timer systemd)
+### Chaîne quotidienne automatique (timer systemd)
 
-Une fois par jour, à 19 h, un **timer systemd utilisateur** lance la collecte,
-puis le prétraitement (module 1) des nouveaux articles, puis leur classement
-de pertinence par CamemBERT (`classer_flux.py --camembert-seul`, module 2).
-`&&` fait que le prétraitement ne tourne que si la collecte n'a pas planté.
-Le classement tourne dans tous les cas ; s'il échoue (modèle absent, manque
-de mémoire…), une ligne « ÉCHEC du classement » est écrite dans `cron.log`,
-mais le statut du service reste celui de la collecte : un échec du
-classement ne bloque pas la collecte (D35). Grâce à
-`Persistent=true`, une collecte manquée parce que le PC était éteint est
-**rattrapée au démarrage suivant** (ce que cron ne fait pas).
+Une fois par jour, à 19 h, un **timer systemd utilisateur** lance
+`scripts/chaine_quotidienne.sh` :
+
+1. collecte, puis prétraitement (module 1) si la collecte a réussi ;
+2. pertinence (CamemBERT), type d'événement, entités et faits, thèmes,
+   transfert MySQL.
+
+Chaque étape d'analyse tourne même si la précédente a échoué ; un échec écrit
+une ligne « ÉCHEC » dans `cron.log` et ne bloque pas la collecte (D35, D42).
+Chaque étape ne traite que ce qui est nouveau : un article manqué est repris le
+lendemain. Grâce à `Persistent=true`, une exécution manquée parce que le PC
+était éteint est **rattrapée au démarrage suivant**.
 
 ```bash
 bash scripts/installer_collecte_systemd.sh   # installe et active le timer (sans sudo)
@@ -129,7 +133,7 @@ et retire l'ancienne tâche cron du projet.
 
 Les deux fichiers de journal :
 - `data/raw/cron.log` : la sortie de la **dernière** exécution seulement
-  (bilan de collecte, de prétraitement puis de classement)
+  (bilan de chaque étape)
   (écrasée à chaque fois avec `>`). On y voit aussi un éventuel plantage
   complet du script.
 - `data/raw/collecte.log` : l'**historique** de toutes les collectes, bilans
@@ -372,9 +376,66 @@ principal : `meteo_inondations`, `secheresse_ressources`,
 catégories.
 
 L'étiquette est enregistrée dans l'article, champ `type_evenement` :
-`{categorie, justification, annotateur, date, version_guide}`. Un premier
-essai sur 50 articles pertinents du train sert à ajuster les catégories avant
-d'annoter davantage (D36).
+`{categorie, justification, annotateur, date, version_guide}`. Les 372 articles
+pertinents sont annotés.
+
+```bash
+python scripts/creer_split_m3.py        # jeux train / validation / test (un événement = un seul jeu)
+python scripts/exporter_annotations.py  # écrit aussi types_{train,validation,test}.jsonl
+python scripts/entrainer_types.py       # comparaison des modèles -> reports/resultats_types.md
+python scripts/classer_types.py         # articles pertinents non annotés -> champ prediction_type
+```
+
+`notebooks/03_camembert_types.ipynb` entraîne CamemBERT sur les mêmes jeux
+(Colab, GPU). Il n'a pas encore été lancé.
+
+À partir de ce module, seuls les articles pertinents sont traités : ceux
+annotés pertinents ou, sans annotation, ceux que CamemBERT v2 classe pertinents
+(`src/pipeline/selection.py`).
+
+## Modules 4 et 5 : entités et faits chiffrés
+
+**Guide** : [docs/guide_entites_faits.md](docs/guide_entites_faits.md).
+60 articles annotés (champ `annotation_ner`) : 20 pour les réglages, 40 pour le
+test.
+
+```bash
+python scripts/evaluer_entites.py --test     # reports/resultats_entites.md
+python scripts/evaluer_faits.py --test       # reports/resultats_faits.md
+python scripts/extraire_entites_faits.py     # tous les articles pertinents (--tout pour refaire)
+```
+
+- **Entités** : CamemBERT NER (`Jean-Baptiste/camembert-ner`) complété par
+  `config/dictionnaires.yaml`, qui réunit aussi les variantes d'un même nom.
+  Champs `entites` et `region_souss`.
+- **Faits** : règles (`src/extraction/faits.py`). Champ `faits`, toujours avec
+  la phrase source ; la date reste vide si l'article ne la donne pas.
+
+## Module 6 : thèmes
+
+```bash
+python scripts/comparer_themes.py    # LDA et BERTopic -> reports/comparaison_themes.md, models/themes/
+python scripts/attribuer_themes.py   # champ theme de chaque article
+```
+
+Les noms des thèmes sont dans `config/themes.yaml`. Relancer la comparaison
+change le modèle : il faut alors relire les thèmes et corriger ce fichier.
+
+## MySQL et dashboard
+
+```bash
+bash scripts/demarrer_mysql_docker.sh   # MySQL 8.4 dans Docker, port 3307
+python scripts/transferer_mysql.py      # MongoDB -> MySQL, relançable sans doublon
+streamlit run dashboard/app.py          # http://localhost:8501
+```
+
+Les identifiants sont lus dans `.env` (`MYSQL_*`, voir `.env.example`). Pour
+utiliser le MySQL de la machine à la place de Docker : exécuter
+`sql/creer_utilisateur.sql` en administrateur, puis changer le port et le mot
+de passe dans `.env`.
+
+Le dashboard distingue le flux quotidien de l'archive et ne compte pas les
+reprises comme de nouveaux articles. La carte a besoin d'internet pour son fond.
 
 ## Utilisation sur Google Colab
 
@@ -425,7 +486,7 @@ Organisation sur Drive :
 
 ```
 MyDrive/projet-nlp-souss/
-├── annotated/     # copie de data/annotated/ (train, validation, test_naturel, test_naturel_2, test_archive)
+├── annotated/     # copie de data/annotated/ (jeux du module 2 et types_*.jsonl)
 ├── models/        # camembert-pertinence/ (v1) et camembert-pertinence-v2/
 └── predictions/   # camembert_*.jsonl (v1) et v2/ (prédictions et rapport de la v2)
 ```
