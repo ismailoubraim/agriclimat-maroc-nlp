@@ -1,7 +1,7 @@
 # Guide d'annotation : entités et faits chiffrés
 
 **Projet :** projet-nlp-souss — Modules 4 (entités) et 5 (faits)
-**Version :** 1.0 — 23/12/2026
+**Version :** 1.1 — 23/12/2026 (ajout de la partie 5 : faits fiables ; les parties 1 à 4 ne changent pas)
 
 On annote un **extrait** de l'article : le titre et les 3 500 premiers
 caractères de `texte_propre`. Les modèles sont évalués sur le même extrait.
@@ -76,3 +76,36 @@ rares ; un quart de chaque jeu est donc tiré parmi eux, sinon `region_souss` ne
 pourrait pas être mesuré. Les annotations sont enregistrées dans le champ
 `annotation_ner` : `{jeu, entites, region_souss, faits, annotateur, date,
 version_guide}`.
+
+## 5. Faits « fiables » (version 1.1)
+
+Seuls ces faits peuvent être affichés dans le dashboard. Règle écrite **avant**
+l'annotation du nouveau test.
+
+Un fait fiable est le **taux de remplissage** (%) ou le **volume d'eau stocké**
+(m3) d'**un barrage nommé**, quand le barrage et la valeur sont dans la **même
+proposition** (y compris « X (63 %) » ou « 54 millions de m³ au barrage de X »).
+
+- `sujet` : le nom du barrage. « X et Y sont remplis à 100 % » donne deux faits.
+- `lieu` : le bassin du barrage dans `config/dictionnaires.yaml`, jamais un lieu
+  du texte ; vide si le barrage n'y est pas.
+- `date` : seulement si elle est dans la phrase et désigne clairement le moment
+  de la mesure ; sinon vide.
+- « environ », « près de », « plus de » : on garde le nombre.
+- « passé de 40 % à 62 % » : seulement 62 %, la valeur la plus récente.
+
+**Exclus** : gains, pertes et variations ; apports d'eau ; capacité totale d'un
+barrage ; dotation par habitant ; valeur de comparaison (« contre 41 % l'an
+dernier », la même date une autre année) ; total national, d'un bassin ou d'un
+groupe de barrages ; prévision ou objectif ; valeur dont le barrage n'est nommé
+que dans une autre phrase.
+
+**Jeux** : `annotation_faits` = `{jeu: "reglage" | "test", faits_fiables, …}`.
+Le nouveau test compte au plus 40 articles jamais utilisés pour les faits, tirés
+au hasard (graine 42), un seul par événement, dont le texte nomme un barrage.
+Les 60 articles déjà annotés (partie 4) deviennent le jeu de réglage. Le texte
+entier est annoté.
+
+**Mesure**, une seule fois sur le test : un fait est juste si barrage,
+indicateur, valeur, date et lieu sont tous justes (date vide si l'annotation est
+vide). C'est cette précision, la plus sévère, qui est comparée au seuil de 0,80.

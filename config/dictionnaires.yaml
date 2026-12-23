@@ -50,7 +50,7 @@ lieux:
   Doukkala: [32.75, -8.55, Casablanca-Settat, []]
   Chaouia: [33.00, -7.50, Casablanca-Settat, []]
   # --- Rabat-Salé-Kénitra ---
-  Rabat-Salé-Kénitra: [34.0, -6.5, Rabat-Salé-Kénitra, []]
+  Rabat-Salé-Kénitra: [34.0, -6.5, Rabat-Salé-Kénitra, ["Région RSK"]]
   Rabat: [34.02, -6.84, Rabat-Salé-Kénitra, []]
   Salé: [34.05, -6.80, Rabat-Salé-Kénitra, []]
   Kénitra: [34.26, -6.58, Rabat-Salé-Kénitra, []]
@@ -74,7 +74,7 @@ lieux:
   Azrou: [33.44, -5.22, Fès-Meknès, []]
   Saïss: [33.95, -5.25, Fès-Meknès, []]
   # --- Tanger-Tétouan-Al Hoceïma ---
-  Tanger-Tétouan-Al Hoceïma: [35.3, -5.3, Tanger-Tétouan-Al Hoceïma, []]
+  Tanger-Tétouan-Al Hoceïma: [35.3, -5.3, Tanger-Tétouan-Al Hoceïma, ["TTA", "Région TTA"]]
   Tanger: [35.77, -5.80, Tanger-Tétouan-Al Hoceïma, ["Grand Tanger", "Tanger-Assilah"]]
   Tétouan: [35.58, -5.37, Tanger-Tétouan-Al Hoceïma, []]
   Al Hoceïma: [35.25, -3.94, Tanger-Tétouan-Al Hoceïma, []]
@@ -149,7 +149,7 @@ barrages:
   Abdelmoumen: [Souss-Massa, []]
   Aoulouz: [Souss-Massa, []]
   Mokhtar Soussi: [Souss-Massa, ["Chakoukane"]]
-  Imi El Kheng: [Souss-Massa, ["Imi Lkheng"]]
+  Imi El Kheng: [Souss-Massa, ["Imi Lkheng", "Imi Lkhenk"]]
   Dkhila: [Souss-Massa, []]
   Ahl Souss: [Souss-Massa, []]
   Moulay Abdellah: [Souss-Massa, ["Prince Moulay Abdellah"]]
@@ -170,15 +170,15 @@ barrages:
   Oued El Makhazine: [Loukkos, []]
   Dar Khrofa: [Loukkos, []]
   Ibn Battouta: [Loukkos, []]
-  9 Avril 1947: [Loukkos, []]
+  9 Avril 1947: [Loukkos, ["9 Avril"]]
   Tanger-Méditerranée: [Loukkos, ["Tanger Med"]]
   Smir: [Loukkos, []]
   Nakhla: [Loukkos, []]
-  Moulay El Hassan Ben El Mehdi: [Loukkos, ["Moulay Hassan Ben El Mehdi"]]
-  Charif Al Idrissi: [Loukkos, ["Cherif Al Idrissi"]]
+  Moulay El Hassan Ben El Mehdi: [Loukkos, ["Moulay Hassan Ben El Mehdi", "Moulay El Hassan Ben El Mahdi"]]
+  Charif Al Idrissi: [Loukkos, ["Cherif Al Idrissi", "Acharif Al Idrissi"]]
   Chefchaouen: [Loukkos, []]
   Kharroub: [Loukkos, []]
-  Abdelkrim Khattabi: [Loukkos, ["Mohammed Ben Abdelkrim El Khattabi", "Abdelkarim Khattabi"]]
+  Abdelkrim Khattabi: [Loukkos, ["Mohammed Ben Abdelkrim El Khattabi", "Abdelkarim Khattabi", "Abdelkrim El Khattabi", "Abdelkerim El Khattabi"]]
   Joumoua: [Loukkos, []]
   Ghiss: [Loukkos, []]
   Mohammed V: [Moulouya, []]
@@ -208,6 +208,40 @@ barrages:
   Toudgha: [Drâa-Oued Noun, ["Toudgha El Oulia"]]
   Hassan Addakhil: [Guir-Ziz-Rheris, []]
   Kaddoussa: [Guir-Ziz-Rheris, []]
+
+# Capacité de quelques barrages, en millions de m3 : un volume plus grand est
+# refusé (src/extraction/faits_fiables.py). Deux origines :
+# - publiée par la presse : Al Wahda, Al Massira, Abdelmoumen, Moulay Abdellah,
+#   Moulay Youssef, Fask, M'dez, Koudiat Borna ;
+# - déduite d'articles hors test qui donnent le volume ET le taux du même
+#   barrage (volume / taux) : les autres.
+# Un barrage absent de cette liste n'est pas contrôlé.
+capacites_barrages:
+  Al Wahda: 3522
+  Al Massira: 2650
+  Abdelmoumen: 198.4
+  Moulay Abdellah: 90.6
+  Moulay Youssef: 142.8
+  Fask: 79
+  M'dez: 700
+  Koudiat Borna: 12
+  Bin El Ouidane: 1213
+  Idriss 1er: 1129
+  Sidi Mohammed Ben Abdellah: 975
+  Ahmed El Hansali: 669
+  Hassan Addakhil: 316
+  Oued El Makhazine: 673
+  Dar Khrofa: 475
+  9 Avril 1947: 296
+  Ibn Battouta: 29.6
+  Tanger-Méditerranée: 21
+  Abdelkrim Khattabi: 11.8
+  Nakhla: 4.2
+  Smir: 39.1
+  Moulay El Hassan Ben El Mehdi: 23.4
+  Charif Al Idrissi: 122.7
+  Chefchaouen: 12.1
+  Allal El Fassi: 65.1
 
 # Organismes : nom de référence -> variantes. Les ministères, agences de
 # bassin, chambres d'agriculture et universités sont reconnus par des motifs

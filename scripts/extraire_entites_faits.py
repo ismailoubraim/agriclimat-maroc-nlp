@@ -6,6 +6,8 @@ chaque article, sans toucher aux annotations :
     entites:      {LIEU: [{nom, citations}], BARRAGE: […], ORGANISME: […], CULTURE: […]}
     region_souss: vrai / faux
     faits:        [{sujet, indicateur, valeur, unite, date, lieu, phrase_source}]
+    faits_fiables: même format ; taux ou volume d'un barrage nommé (guide, partie 5).
+                  Seuls ces faits peuvent être affichés dans le dashboard.
     extraction:   {version, date}
 
 Relançable : seuls les articles sans extraction, ou extraits avec une ancienne
@@ -26,11 +28,12 @@ sys.path.insert(0, str(RACINE))
 
 from src.collect.db import get_collection  # noqa: E402
 from src.extraction.faits import extraire_faits  # noqa: E402
+from src.extraction.faits_fiables import extraire_faits_fiables  # noqa: E402
 from src.ner.entites import (charger_camembert, compter, extraire_spans,  # noqa: E402
                              region_souss, spans_camembert)
 from src.pipeline.selection import FILTRE_PERTINENTS, type_article  # noqa: E402
 
-VERSION = 1  # à augmenter quand les règles ou les dictionnaires changent
+VERSION = 2  # à augmenter quand les règles ou les dictionnaires changent
 
 
 def main() -> None:
@@ -48,28 +51,30 @@ def main() -> None:
         return
 
     ner = charger_camembert()
-    nb_faits = nb_souss = erreurs = 0
+    nb_faits = nb_fiables = nb_souss = erreurs = 0
     for i, a in enumerate(articles, 1):
         try:
             texte = f"{a['titre_propre']}\n{a['texte_propre']}"
             entites = extraire_spans(texte, spans_camembert(ner, [texte])[0])
             faits = extraire_faits(texte, entites)
+            fiables = extraire_faits_fiables(texte, entites)
             souss = region_souss(texte, entites, type_article(a))
             col.update_one({"_id": a["_id"]}, {"$set": {
                 # Liste de {nom, citations} : un nom avec un point ne peut pas
                 # être une clé MongoDB pratique.
                 "entites": {t: [{"nom": n, "citations": c} for n, c in noms.items()]
                             for t, noms in compter(entites).items()},
-                "region_souss": souss, "faits": faits,
+                "region_souss": souss, "faits": faits, "faits_fiables": fiables,
                 "extraction": {"version": VERSION, "date": datetime.now()}}})
             nb_faits += len(faits)
+            nb_fiables += len(fiables)
             nb_souss += souss
         except Exception as e:  # un article ne doit pas bloquer les autres
             erreurs += 1
             print(f"  ERREUR {a['_id']} : {e}")
         if i % 50 == 0:
             print(f"  {i}/{len(articles)}", flush=True)
-    print(f"{len(articles) - erreurs} articles extraits, {nb_faits} faits, "
+    print(f"{len(articles) - erreurs} articles extraits, {nb_faits} faits, {nb_fiables} faits fiables, "
           f"{nb_souss} sur Souss-Massa, {erreurs} erreurs")
     if erreurs:
         sys.exit(1)

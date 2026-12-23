@@ -55,12 +55,22 @@ MOTIFS = [
 # ville) : retenus seulement s'ils suivent le mot « barrage ».
 AMBIGUS = {"Hassan II", "Hassan 1er", "Mohammed V", "Moulay Youssef", "Moulay Abdellah",
            "Moulay Abderrahmane", "Idriss 1er", "Smir", "Fask", "Nakhla", "Ibn Battouta",
-           "Tamri", "Agdz", "Toudgha", "Ghiss", "Sahla"} | {n for n in BARRAGES if cle(n) in INDEX["LIEU"]}
+           "Tamri", "Agdz", "Toudgha", "Ghiss", "Sahla", "9 Avril 1947"} | {n for n in BARRAGES if cle(n) in INDEX["LIEU"]}
 # Entre « barrage(s) » et le nom : noms propres, chiffres, « et », ponctuation.
 LISTE_BARRAGES = re.compile(
     r"[Bb]arrages?(?:\s|de\b|du\b|des\b|d['’]|et\b|que\b|notamment\b|dont\b|[,:;()«»“”\"%\d.-]|"
     r"[A-ZÀ-ÝŒ][\w'’]*|el\b|al\b|ben\b|ibn\b|er\b)*$")
 MAIS = re.compile("ï", re.I)
+
+# Sigles : aucun lieu inconnu ne s'écrit en capitales (« STEP » = station
+# d'épuration, « PDRMA » = programme, « RN1 » = route). Les lieux connus sous un
+# sigle (« TTA ») sont dans le dictionnaire, donc reconnus avant.
+SIGLE = re.compile(r"\b[A-ZÀ-Ý]{2,}\d*\b")
+CHIFFRE_ROMAIN = re.compile(r"[IVX]+")
+# Sigles d'organismes que le modèle prend souvent pour des lieux.
+SIGLE_ORGANISME = re.compile(r"(?:ORMVA|ABH|SRM|DPA|DRA|ENA|IAV|APNI|IMBE|EPSA)[A-Z]{0,4}(?:-[A-Z]+)?")
+# Sigles qui ne sont ni un lieu ni un organisme.
+SIGLES_EXCLUS = {"STEP", "MENA", "PIB", "TVA", "TTC", "HT", "SAU", "PAR", "PDRMA", "PDAIRE", "PNE", "GES"}
 
 
 def _mots(texte: str) -> list[tuple[str, int, int]]:
@@ -150,6 +160,13 @@ def _nettoyer_modele(texte: str, spans) -> list[tuple[int, int, str, str]]:
         autre = "LIEU" if typ == "ORGANISME" else "ORGANISME"
         if cle(nom) not in INDEX[typ] and cle(nom) in INDEX[autre]:
             typ = autre
+        sigles = [s for s in SIGLE.findall(nom) if not CHIFFRE_ROMAIN.fullmatch(s) and s not in ("AL", "EL", "AI")]
+        if typ == "LIEU" and sigles and cle(nom) not in INDEX["LIEU"]:
+            if not SIGLE_ORGANISME.fullmatch(nom):
+                continue
+            typ = "ORGANISME"
+        if nom in SIGLES_EXCLUS:
+            continue
         # Petits mots pris avec le nom : « pour l'Afrique du Nord ».
         nom = re.sub(r"^(?:(?:[a-zà-ÿ]+|L[ae]s?)\s|[LlDd]['’])+(?=[A-ZÀ-Ý])", "", nom)
         sortie.append((debut, fin, typ, nom_reference(nom, typ)))

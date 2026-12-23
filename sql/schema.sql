@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS articles (
     date_publication DATETIME     NOT NULL,
     type_evenement   VARCHAR(40)  NULL,
     type_origine     ENUM('annotation', 'modele') NULL,   -- d'où vient la catégorie
+    type_proba       DOUBLE       NULL,                   -- probabilité du modèle ; vide si annoté
     region_souss     BOOLEAN      NOT NULL DEFAULT FALSE,
     nb_reprises      INT          NOT NULL DEFAULT 0,     -- autres médias, non comptés comme articles
     INDEX (date_publication), INDEX (type_evenement), INDEX (source)
@@ -39,6 +40,7 @@ CREATE TABLE IF NOT EXISTS faits (
     date_fait     VARCHAR(60)  NOT NULL DEFAULT '',       -- telle qu'écrite ; vide si absente
     lieu          VARCHAR(150) NOT NULL DEFAULT '',
     phrase_source TEXT         NOT NULL,
+    fiable        BOOLEAN      NOT NULL DEFAULT FALSE,    -- seuls ces faits sont affichés
     PRIMARY KEY (article_id, numero),
     INDEX (indicateur),
     FOREIGN KEY (article_id) REFERENCES articles (id) ON DELETE CASCADE

@@ -16,7 +16,7 @@ chiffrés et les thèmes. Le projet ne comporte ni chatbot ni RAG.
 | 0 | Constitution du corpus (RSS → texte complet → MongoDB) | `src/collect/` | ✅ fait |
 | 1 | Prétraitement (langue, nettoyage, segmentation, tokenisation, lemmatisation, mots vides, normalisation nombres/unités, statistiques) | `src/preprocessing/` | ✅ fait |
 | 2 | Classification de pertinence (TF-IDF + régression logistique, puis CamemBERT) | `src/classification/` | ✅ fait (CamemBERT v2 adopté) |
-| 3 | Classification du type d'événement | `src/classification/` | ✅ fait (notebook CamemBERT à lancer sur Colab) |
+| 3 | Classification du type d'événement | `src/classification/` | ✅ fait (CamemBERT adopté) |
 | 4 | Entités : LIEU, BARRAGE, ORGANISME, CULTURE, et `region_souss` | `src/ner/` | ✅ fait |
 | 5 | Faits chiffrés (sujet, indicateur, valeur, unité, date, lieu, phrase source) | `src/extraction/` | ✅ fait |
 | 6 | Thèmes (LDA et BERTopic) | `src/analysis/` | ✅ fait (BERTopic) |
@@ -383,11 +383,16 @@ pertinents sont annotés.
 python scripts/creer_split_m3.py        # jeux train / validation / test (un événement = un seul jeu)
 python scripts/exporter_annotations.py  # écrit aussi types_{train,validation,test}.jsonl
 python scripts/entrainer_types.py       # comparaison des modèles -> reports/resultats_types.md
+python scripts/comparer_types.py        # CamemBERT ou TF-IDF ? -> reports/comparaison_types.md
 python scripts/classer_types.py         # articles pertinents non annotés -> champ prediction_type
 ```
 
 `notebooks/03_camembert_types.ipynb` entraîne CamemBERT sur les mêmes jeux
-(Colab, GPU). Il n'a pas encore été lancé.
+(Colab, GPU). Copier ensuite depuis Drive `models/camembert-types/` dans `models/`
+et `predictions/types/` dans `data/predictions/types/`. **CamemBERT est adopté**
+(F1 macro 0,83 ± 0,04, contre 0,75 pour TF-IDF). `comparer_types.py` écrit le modèle
+retenu et le seuil « incertain » dans `config/modele_types.json`, lu par
+`classer_types.py` et par le dashboard.
 
 À partir de ce module, seuls les articles pertinents sont traités : ceux
 annotés pertinents ou, sans annotation, ceux que CamemBERT v2 classe pertinents
@@ -401,7 +406,9 @@ test.
 
 ```bash
 python scripts/evaluer_entites.py --test     # reports/resultats_entites.md
-python scripts/evaluer_faits.py --test       # reports/resultats_faits.md
+python scripts/evaluer_faits.py --test       # première version : reports/resultats_faits.md
+python scripts/evaluer_faits_fiables.py      # faits fiables, jeu de réglage
+python scripts/evaluer_faits_fiables.py --test   # test et reports/resultats_faits_fiables.md
 python scripts/extraire_entites_faits.py     # tous les articles pertinents (--tout pour refaire)
 ```
 
@@ -410,6 +417,12 @@ python scripts/extraire_entites_faits.py     # tous les articles pertinents (--t
   Champs `entites` et `region_souss`.
 - **Faits** : règles (`src/extraction/faits.py`). Champ `faits`, toujours avec
   la phrase source ; la date reste vide si l'article ne la donne pas.
+- **Faits fiables** : taux de remplissage ou volume stocké d'un barrage nommé
+  (`src/extraction/faits_fiables.py`, guide partie 5). Champ `faits_fiables`.
+  Précision 0,99 et rappel 0,75 sur un nouveau test ; la première version avait
+  0,38 et 0,35 sur tous les faits. Ce sont les seuls faits affichés, et
+  seulement tant que la précision atteint 0,80 (`config/faits_fiables.json`).
+  Ne pas relancer `--test` pour régler les règles : il ne serait plus un test.
 
 ## Module 6 : thèmes
 
@@ -433,6 +446,14 @@ Les identifiants sont lus dans `.env` (`MYSQL_*`, voir `.env.example`). Pour
 utiliser le MySQL de la machine à la place de Docker : exécuter
 `sql/creer_utilisateur.sql` en administrateur, puis changer le port et le mot
 de passe dans `.env`.
+
+**Relecture humaine** : valider ou corriger 30 types et 20 entités tirés au
+hasard. Les réponses vont dans la collection MongoDB `relectures`, sans toucher
+aux annotations, et l'onglet « Résultats » donne le taux d'accord.
+
+```bash
+streamlit run dashboard/relecture.py --server.port 8502
+```
 
 Le dashboard distingue le flux quotidien de l'archive et ne compte pas les
 reprises comme de nouveaux articles. La carte a besoin d'internet pour son fond.

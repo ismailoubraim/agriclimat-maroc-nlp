@@ -1,0 +1,7 @@
+{
+  "modele": "camembert",
+  "seuil_incertain": 0.44,
+  "f1_test_camembert": 0.831,
+  "f1_test_tfidf": 0.754,
+  "date": "2026-12-23"
+}

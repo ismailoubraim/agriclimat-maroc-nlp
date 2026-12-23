@@ -9,6 +9,7 @@ Usage :
     streamlit run dashboard/app.py
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -31,9 +32,11 @@ TYPES = {
     "meteo_inondations": "Météo et inondations", "secheresse_ressources": "Sécheresse et ressources en eau",
     "infrastructures_eau": "Infrastructures de l'eau", "production_agricole": "Production agricole",
     "marches_prix": "Marchés et prix", "politiques_aides": "Politiques et aides", "autre": "Autre"}
-INDICATEURS = {
-    "taux_remplissage": "Taux de remplissage", "volume_eau": "Volume d'eau", "pluie": "Pluie",
-    "surface": "Surface", "production": "Production", "prix": "Prix", "montant": "Montant"}
+INDICATEURS = {"taux_remplissage": "Taux de remplissage", "volume_eau": "Volume stocké"}
+# Décisions écrites par les scripts d'évaluation, jamais à la main.
+DECISION_FAITS = json.loads((RACINE / "config" / "faits_fiables.json").read_text(encoding="utf-8"))
+AFFICHER_CHIFFRES = DECISION_FAITS["afficher_chiffres"]
+SEUIL_INCERTAIN = json.loads((RACINE / "config" / "modele_types.json").read_text(encoding="utf-8"))["seuil_incertain"]
 MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 
 
@@ -56,6 +59,11 @@ def charger() -> dict[str, pd.DataFrame]:
     a["Origine"] = a["origine"].map(ORIGINES)
     a["Type"] = a["type_evenement"].map(TYPES).fillna("Non classé")
     a["region_souss"] = a["region_souss"].astype(bool)
+    # Type prédit avec une probabilité basse (jamais pour un article annoté).
+    a["incertain"] = pd.to_numeric(a["type_proba"]) < (SEUIL_INCERTAIN or 0)
+    a["Type affiché"] = a["Type"] + a["incertain"].map({True: " (incertain)", False: ""})
+    # Seuls les faits fiables sortent de la base (guide des faits, partie 5).
+    tables["faits"] = tables["faits"][tables["faits"]["fiable"].astype(bool)]
     return tables
 
 
@@ -125,12 +133,12 @@ def evolution(articles: pd.DataFrame, cle: str) -> None:
 def tableau_articles(articles: pd.DataFrame, cle: str, hauteur: int = 380) -> None:
     vue = articles.sort_values("date_publication", ascending=False)
     st.dataframe(
-        vue[["date_publication", "titre", "url", "Type", "source", "Origine", "region_souss", "nb_reprises"]],
+        vue[["date_publication", "titre", "url", "Type affiché", "source", "Origine", "region_souss", "nb_reprises"]],
         hide_index=True, width="stretch", height=hauteur, key=cle,
         column_config={
             "date_publication": st.column_config.DateColumn("Date", format="DD/MM/YYYY"),
             "titre": st.column_config.TextColumn("Titre", width="large"),
-            "source": "Source", "region_souss": st.column_config.CheckboxColumn("Souss-Massa"),
+            "source": "Source", "Type affiché": "Type", "region_souss": st.column_config.CheckboxColumn("Souss-Massa"),
             "nb_reprises": st.column_config.NumberColumn("Reprises", help="Autres médias ayant publié le même texte"),
             "url": st.column_config.LinkColumn("Lien", display_text="Ouvrir")})
 
@@ -148,11 +156,20 @@ def tableau_faits(faits: pd.DataFrame, cle: str, hauteur: int = 420) -> None:
         faits[["sujet", "Indicateur", "Valeur", "date_fait", "lieu", "date_publication", "url", "phrase_source"]],
         hide_index=True, width="stretch", height=hauteur, key=cle,
         column_config={
-            "sujet": "Sujet", "lieu": "Lieu",
+            "sujet": "Barrage", "lieu": st.column_config.TextColumn("Bassin", help="Bassin du barrage, d'après le dictionnaire"),
             "date_fait": st.column_config.TextColumn("Date du fait", help="Telle qu'écrite ; vide si l'article ne la donne pas"),
             "date_publication": st.column_config.DateColumn("Publication", format="DD/MM/YYYY"),
             "phrase_source": st.column_config.TextColumn("Phrase source", width="large"),
             "url": st.column_config.LinkColumn("Article", display_text="Ouvrir")})
+
+
+def phrases_sources(faits: pd.DataFrame, cle: str) -> None:
+    """Sans les chiffres extraits : une ligne par phrase."""
+    st.dataframe(faits.drop_duplicates(["article_id", "phrase_source"])[["date_publication", "phrase_source", "url"]],
+                 hide_index=True, width="stretch", height=420, key=cle, column_config={
+                     "date_publication": st.column_config.DateColumn("Publication", format="DD/MM/YYYY"),
+                     "phrase_source": st.column_config.TextColumn("Phrase source", width="large"),
+                     "url": st.column_config.LinkColumn("Article", display_text="Ouvrir")})
 
 
 def filtre_origine() -> pd.DataFrame:
@@ -176,6 +193,8 @@ def page_generale() -> None:
                    help="Même texte publié par un autre média : ce n'est pas un nouvel article.")
     st.subheader("Types d'événement")
     barres(ARTICLES["Type"].value_counts(), "articles", "types")
+    if ARTICLES["incertain"].any():
+        st.caption(f"{ARTICLES['incertain'].sum()} type(s) prédit(s) avec une probabilité basse, marqués « incertain » dans les listes.")
     st.subheader("Évolution dans le temps")
     evolution(ARTICLES, "general")
     st.subheader("Derniers articles")
@@ -189,11 +208,12 @@ def page_souss() -> None:
     if a.empty:
         st.info("Aucun article pour ce choix.")
         return
-    f = faits_de(a)
+    f = faits_de(ARTICLES)
+    f = f[f["lieu"] == "Souss-Massa"]  # barrages du bassin, dans tous les articles
     cols = st.columns(3)
     cols[0].metric("Articles", nombre(len(a)))
     cols[1].metric("Part des articles pertinents", f"{100 * len(a) / len(ARTICLES):.0f} %")
-    cols[2].metric("Faits chiffrés dans ces articles", nombre(len(f)))
+    cols[2].metric("Mesures sur les barrages de la région", nombre(len(f)))
     gauche, droite = st.columns(2)
     with gauche:
         st.subheader("Types d'événement")
@@ -207,43 +227,54 @@ def page_souss() -> None:
     evolution(a, "souss")
     st.subheader("Articles")
     tableau_articles(a, "articles_souss")
-    st.subheader("Faits chiffrés")
-    st.caption("Tous les faits de ces articles : certains portent sur d'autres régions ou sur tout le pays.")
-    tableau_faits(f, "faits_souss")
+    st.subheader("Barrages de la région : remplissage et volume")
+    if f.empty:
+        st.info("Aucune mesure fiable pour ce choix.")
+    elif AFFICHER_CHIFFRES:
+        tableau_faits(f, "faits_souss", min(420, 40 + 35 * len(f)))
+    else:
+        phrases_sources(f, "faits_souss")
 
 
 def page_faits() -> None:
-    st.title("Barrages et faits chiffrés")
-    st.warning("Extraction automatique par des règles : elle fait des erreurs, surtout sur le sujet du chiffre. "
-               "Toujours vérifier dans la phrase source.", icon="⚠️")
+    st.title("Remplissage des barrages")
     f = faits_de(ARTICLES)
-    barrages = set(TABLES["entites"].query("type == 'BARRAGE'")["nom"])
-
-    st.subheader("Taux de remplissage d'un barrage")
-    t = f[(f["indicateur"] == "taux_remplissage") & f["sujet"].isin(barrages)]
+    if f.empty:
+        st.info("Aucun fait fiable pour ce choix.")
+        return
+    if not AFFICHER_CHIFFRES:
+        st.warning("La précision de l'extraction est insuffisante pour afficher les chiffres : "
+                   "voici seulement les phrases des articles.", icon="⚠️")
+        phrases_sources(f, "phrases")
+        return
+    st.caption(f"Taux de remplissage et volumes d'eau stockés dans un barrage nommé. Sur le test, "
+               f"{100 * DECISION_FAITS['precision_test']:.0f} % des faits affichés étaient justes, et "
+               f"{100 * DECISION_FAITS['rappel_test']:.0f} % des faits présents étaient trouvés. "
+               "La phrase source permet de vérifier.")
+    indicateur = st.radio("Mesure", ["taux_remplissage", "volume_eau"], format_func=INDICATEURS.get, horizontal=True)
+    t = f[f["indicateur"] == indicateur]
     if t.empty:
-        st.info("Aucun taux de remplissage pour ce choix.")
-    else:
-        effectifs = t["sujet"].value_counts()
-        choix = st.selectbox("Barrage", effectifs.index, format_func=lambda n: f"{n} ({effectifs[n]} chiffres)")
-        t = t[t["sujet"] == choix].copy()
-        t["phrase"] = t["phrase_source"].str.wrap(80).str.replace("\n", "<br>")
-        t["jour"] = t["date_publication"].dt.strftime("%d/%m/%Y")
-        fig = px.scatter(t, x="date_publication", y="valeur", custom_data=["jour", "phrase"],
-                         color_discrete_sequence=[BLEU])
-        fig.update_traces(marker=dict(size=10, line=dict(width=2, color="white")),
-                          hovertemplate="%{y} %, article du %{customdata[0]}<br>%{customdata[1]}<extra></extra>")
-        fig.update_yaxes(range=[0, 105], ticksuffix=" %")
-        fig.update_xaxes(tickformat="%m/%Y")
-        afficher(fig, 300, "taux")
-        st.caption("En abscisse : date de publication de l'article, pas toujours celle de la mesure.")
+        st.info("Aucun fait de ce type pour ce choix.")
+        return
+    effectifs = t["sujet"].value_counts()
+    # Par défaut, le barrage qui a le plus de mesures.
+    choix = st.selectbox("Barrage", effectifs.index, format_func=lambda n: f"{n} ({effectifs[n]} mesures)")
+    t = t[t["sujet"] == choix].copy()
+    t["phrase"] = t["phrase_source"].str.wrap(80).str.replace("\n", "<br>")
+    t["jour"] = t["date_publication"].dt.strftime("%d/%m/%Y")
+    taux = indicateur == "taux_remplissage"
+    t["y"] = t["valeur"] if taux else t["valeur"] / 1e6
+    fig = px.scatter(t, x="date_publication", y="y", custom_data=["jour", "phrase", "Valeur"],
+                     color_discrete_sequence=[BLEU])
+    fig.update_traces(marker=dict(size=10, line=dict(width=2, color="white")),
+                      hovertemplate="%{customdata[2]}, article du %{customdata[0]}<br>%{customdata[1]}<extra></extra>")
+    fig.update_yaxes(range=[0, 105] if taux else [0, 1.08 * t["y"].max()], ticksuffix=" %" if taux else " Mm³")
+    fig.update_xaxes(tickformat="%d/%m/%Y", nticks=8)
+    afficher(fig, 300, "mesures")
+    st.caption("En abscisse : la date de publication de l'article, pas toujours celle de la mesure.")
 
-    st.subheader("Tous les faits")
-    c1, c2 = st.columns([1, 2])
-    indicateur = c1.selectbox("Indicateur", ["Tous"] + list(INDICATEURS.values()))
-    mot = c2.text_input("Sujet, lieu ou mot de la phrase", placeholder="Youssef Ben Tachfine, blé, dessalement…")
-    if indicateur != "Tous":
-        f = f[f["Indicateur"] == indicateur]
+    st.subheader("Tous les faits fiables")
+    mot = st.text_input("Barrage, bassin ou mot de la phrase", placeholder="Al Massira, Souss-Massa…")
     if mot:
         f = f[(f["sujet"] + " " + f["lieu"] + " " + f["phrase_source"]).str.contains(mot, case=False, regex=False)]
     st.caption(f"{nombre(len(f))} faits")
@@ -372,13 +403,22 @@ entités → faits chiffrés → thèmes → MySQL → ce dashboard.
     st.markdown("Modèle retenu : CamemBERT v2. Jeu : les deux tests « flux réel » réunis (370 articles, 30 pertinents).")
     tableau_rapport("comparaison_modeles.md", "| jeu | modèle | précision", "| test_naturel_reunis |")
     st.header("Type d'événement (module 3)")
-    tableau_rapport("resultats_types.md", "| modèle | F1 macro validation")
+    st.markdown("Modèle retenu pour les articles non annotés : CamemBERT (règle fixée avant la comparaison).")
+    tableau_rapport("comparaison_types.md", "| modèle | F1 macro validation")
+    st.markdown("F1 par catégorie sur le test :")
+    tableau_rapport("comparaison_types.md", "| catégorie | articles")
+    if SEUIL_INCERTAIN:
+        st.markdown(f"Un type prédit avec une probabilité sous {SEUIL_INCERTAIN:.2f} est marqué « incertain » :".replace(".", ","))
+        tableau_rapport("comparaison_types.md", "| jeu | articles sous le seuil")
     st.header("Entités (module 4), 40 articles de test")
     tableau_rapport("resultats_entites.md", "| modèle | type")
-    st.header("Faits chiffrés (module 5), 40 articles de test")
-    st.markdown("« Noyau » : indicateur, valeur et unité justes. « Fait complet » : sujet, date et lieu justes aussi.")
+    st.header("Faits fiables (module 5)")
+    st.markdown("Taux ou volume d'un barrage nommé, les seuls affichés. Un fait est juste si barrage, valeur, date et "
+                "bassin sont justes. Limite : la plupart des faits du test viennent de quatre articles au même format, "
+                "et l'annotateur a lu le test avant d'écrire les règles.")
+    tableau_rapport("resultats_faits_fiables.md", "| jeu | articles | faits annotés")
+    st.markdown("**Première version** (tous les indicateurs, 40 autres articles), gardée en base mais plus affichée :")
     tableau_rapport("resultats_faits.md", "| mesure | précision")
-    tableau_rapport("resultats_faits.md", "| indicateur (noyau)")
     st.header("Thèmes (module 6)")
     tableau_rapport("comparaison_themes.md", "| méthode |")
 
@@ -386,7 +426,7 @@ entités → faits chiffrés → thèmes → MySQL → ce dashboard.
 PAGES = [
     st.Page(page_generale, title="Vue générale", icon="📊", default=True),
     st.Page(page_souss, title="Souss-Massa", icon="📍", url_path="souss"),
-    st.Page(page_faits, title="Barrages et faits", icon="💧", url_path="faits"),
+    st.Page(page_faits, title="Barrages", icon="💧", url_path="faits"),
     st.Page(page_themes, title="Thèmes et entités", icon="🗂️", url_path="themes"),
     st.Page(page_recherche, title="Recherche", icon="🔎", url_path="recherche"),
     st.Page(page_methode, title="Méthode et limites", icon="📋", url_path="methode"),

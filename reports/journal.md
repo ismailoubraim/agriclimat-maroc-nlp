@@ -690,6 +690,37 @@ textes incomplets) et la procédure d'annotation.
   par le timer. Un échec d'analyse écrit « ÉCHEC » et n'empêche ni la collecte
   ni les étapes suivantes.
 
+### D43. Faits fiables : la précision avant le rappel (23/12/2026)
+- **Choix** : n'afficher que le taux de remplissage ou le volume stocké d'un
+  barrage nommé, dans la même proposition que le nombre (guide des faits 1.1,
+  partie 5 ; `src/extraction/faits_fiables.py`). Remplace la limite acceptée en D40.
+- **Contrôles** : taux entre 0 et 100 %, volume au plus égal à la capacité connue
+  (25 barrages dans `config/dictionnaires.yaml`, 5 % de tolérance). Lieu = bassin du
+  dictionnaire ; date vide si elle n'est pas liée au chiffre.
+- **Règle d'affichage** fixée avant la mesure : précision d'au moins 0,80 au
+  test. Le dashboard lit la décision dans `config/faits_fiables.json`. Les autres
+  faits restent en base (`faits.fiable = 0`), sans être chargés par le dashboard.
+
+### D44. Types : CamemBERT remplace TF-IDF (23/12/2026)
+- Guide des types 1.1 validé par l'utilisateur. Remplace le choix de D38.
+- **Règle fixée d'avance**, remplie : moyenne de 0,83 (plus que 0,75) et 13
+  désaccords gagnés contre 5. Graine 43, choisie sur la validation, même si la
+  graine 44 fait mieux au test.
+- **« Incertain »** sous une probabilité de 0,44, seuil choisi sur la validation.
+- `config/modele_types.json` donne le modèle et le seuil : la chaîne quotidienne
+  n'a pas changé, elle utilise CamemBERT par ce fichier.
+
+### D45. Relecture humaine à part (23/12/2026)
+- `dashboard/relecture.py`, 30 types et 20 entités (graine 42), collection
+  `relectures`. L'échantillon est figé au premier lancement ; les annotations ne
+  sont jamais modifiées.
+
+### D46. Sigles et chiffres romains (23/12/2026)
+- Un sigle inconnu n'est plus un lieu (STEP, RN1) ; il devient un organisme s'il
+  en a la forme (ORMVA, ABH…). Les lieux connus sous un sigle (TTA) sont dans le
+  dictionnaire.
+- « Hassan II » n'est plus confondu avec « Hassan 1er ».
+
 ---
 
 ## Avancement
@@ -1849,3 +1880,50 @@ l'utilisateur)
 **À faire** : lancer `notebooks/03_camembert_types.ipynb` sur Colab ; relire un
 échantillon de types, d'entités et de faits (aucune relecture humaine pour ces
 modules) ; améliorer le sujet des faits, avec un nouveau jeu de test.
+
+### 2026-12-23 — Faits fiables, CamemBERT pour les types, page de relecture
+
+**Faits** (D43, `reports/resultats_faits_fiables.md`)
+- Nouveau test annoté avant d'écrire les règles : 40 articles citant un barrage,
+  un par événement, 159 faits fiables dans 18 articles. L'ancien test est devenu
+  un jeu de réglage (60 articles, 59 faits).
+
+| version | test | précision | rappel | F1 |
+|---|---|---:|---:|---:|
+| 1. tous les faits | ancien, 40 articles | 0,38 | 0,35 | 0,36 |
+| 2. faits fiables | nouveau, 40 articles | 0,99 | 0,75 | 0,86 |
+
+- Test lancé une seule fois : 121 faits trouvés, 120 justes. Seuil de 0,80
+  dépassé, donc chiffres affichés.
+- **Prudence** : la tâche est plus étroite que la première ; 85 des 121 faits
+  viennent de quatre articles au même format (35 sur 36 justes ailleurs) ; le même
+  annotateur a lu le test puis écrit les règles.
+- L'erreur du test (capacité de M'dez prise pour un volume) n'est pas corrigée,
+  pour ne pas régler les règles sur le test.
+
+**Types** (D44, `reports/comparaison_types.md`)
+- Fichiers de Colab complets ; le modèle copié redonne exactement les mêmes
+  prédictions.
+- F1 macro au test : CamemBERT 0,83 ± 0,04 (graine 43 : 0,80), TF-IDF 0,75.
+- Écart de TF-IDF (0,92 en validation, 0,75 au test) : réglage choisi sur ces 44
+  articles, articles plus faciles, et moins de production agricole.
+- Les probabilités basses annoncent souvent une erreur (AUC 0,72 au test) :
+  exactitude de 0,73 sous le seuil, 0,87 au-dessus.
+- 22 articles non annotés reclassés.
+
+**Entités** (D46) : plus aucun sigle parmi les lieux. Sur l'ancien test, F1 de 0,91 ;
+ce test ayant déjà été vu, cela montre seulement qu'il n'y a pas de régression.
+
+**Base et dashboard**
+- 393 articles réextraits, 0 erreur : 230 faits fiables dans 32 articles. MySQL
+  transféré deux fois, mêmes nombres.
+- Page « Barrages » à la place de « Faits chiffrés ». Six pages testées avec
+  chaque choix d'origine, ainsi que le mode « phrases seules » : aucune erreur.
+- Page de relecture testée dans un navigateur avec une collection d'essai,
+  supprimée ensuite : l'échantillon réel n'est pas encore tiré.
+- Premier passage automatique de la chaîne à 19 h : réussi (18 articles
+  collectés, 2 pertinents), avant ces changements. Étapes d'analyse relancées
+  après : aucune erreur, mais il n'y avait pas de nouvel article à traiter.
+
+**À faire** : la relecture humaine (30 types, 20 entités) ; vérifier le passage de
+19 h du 24/12, le premier avec CamemBERT pour les types.

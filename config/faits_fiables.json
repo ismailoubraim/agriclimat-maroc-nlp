@@ -1,0 +1,7 @@
+{
+  "afficher_chiffres": true,
+  "precision_test": 0.9917,
+  "rappel_test": 0.7547,
+  "seuil": 0.8,
+  "date": "2026-12-23"
+}

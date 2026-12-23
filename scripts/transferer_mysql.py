@@ -36,6 +36,17 @@ def creer_tables(cur) -> None:
         cur.execute(instruction)
 
 
+def ajouter_colonnes(cur) -> None:
+    """Colonnes ajoutées après la première version du schéma (CREATE TABLE ne modifie pas une table)."""
+    for table, colonne, definition in (
+            ("articles", "type_proba", "DOUBLE NULL AFTER type_origine"),
+            ("faits", "fiable", "BOOLEAN NOT NULL DEFAULT FALSE")):
+        cur.execute("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() "
+                    "AND table_name = %s AND column_name = %s", (table, colonne))
+        if not cur.fetchone()[0]:
+            cur.execute(f"ALTER TABLE {table} ADD COLUMN {colonne} {definition}")
+
+
 def couper(texte: str, n: int) -> str:
     """Coupe au dernier mot entier avant n caractères."""
     texte = " ".join(texte.split())
@@ -59,15 +70,20 @@ def main() -> None:
             i, d["titre_propre"][:500], couper(d["texte_propre"], LONGUEUR_EXTRAIT), d["url"], d["source"],
             "flux" if d["type_source"] == "rss" else "archive", d["date_publication"], type_article(d),
             "annotation" if d.get("type_evenement") else "modele" if d.get("prediction_type") else None,
+            None if d.get("type_evenement") else (d.get("prediction_type") or {}).get("proba"),
             bool(d.get("region_souss")), len(d.get("reprises") or [])))
         for typ, noms in (d.get("entites") or {}).items():
             for e in noms:
                 lieu = LIEUX.get(e["nom"], {}) if typ == "LIEU" else {}
                 region = BARRAGES.get(e["nom"]) if typ == "BARRAGE" else lieu.get("region")
                 entites.append((i, typ, e["nom"][:150], e["citations"], region, lieu.get("lat"), lieu.get("lon")))
-        for n, f in enumerate(d.get("faits") or [], 1):
+        # Un fait fiable remplace le même chiffre trouvé par les règles générales.
+        fiables = d.get("faits_fiables") or []
+        vus = {(f["sujet"], f["indicateur"], f["valeur"]) for f in fiables}
+        autres = [f for f in d.get("faits") or [] if (f["sujet"], f["indicateur"], f["valeur"]) not in vus]
+        for n, f in enumerate(fiables + autres, 1):
             faits.append((i, n, f["sujet"][:150], f["indicateur"], f["valeur"], f["unite"], f["date"][:60],
-                          f["lieu"][:150], f["phrase_source"]))
+                          f["lieu"][:150], f["phrase_source"], n <= len(fiables)))
         if d.get("theme"):
             themes.append((i, d["theme"]["numero"], d["theme"]["nom"], d["theme"]["score"]))
 
@@ -75,9 +91,10 @@ def main() -> None:
     try:
         with connexion.cursor() as cur:
             creer_tables(cur)
+            ajouter_colonnes(cur)
             connexion.begin()
             colonnes = ("titre, extrait, url, source, origine, date_publication, type_evenement, "
-                        "type_origine, region_souss, nb_reprises")
+                        "type_origine, type_proba, region_souss, nb_reprises")
             maj = ", ".join(f"{c} = VALUES({c})" for c in colonnes.split(", "))
             marques = ", ".join(["%s"] * len(docs))
             ids = [a[0] for a in articles]
@@ -89,7 +106,7 @@ def main() -> None:
                 cur.execute(f"DELETE FROM {table}")
             inserer(cur, "entites", "article_id, type, nom, citations, region, latitude, longitude", entites)
             inserer(cur, "faits", "article_id, numero, sujet, indicateur, valeur, unite, date_fait, lieu, "
-                                  "phrase_source", faits)
+                                  "phrase_source, fiable", faits)
             inserer(cur, "themes", "article_id, numero, nom, score", themes)
         connexion.commit()
     except Exception:
@@ -98,7 +115,7 @@ def main() -> None:
     finally:
         connexion.close()
     print(f"MySQL à jour : {len(articles)} articles ({retires} retirés), {len(entites)} entités, "
-          f"{len(faits)} faits, {len(themes)} thèmes")
+          f"{len(faits)} faits dont {sum(f[-1] for f in faits)} fiables, {len(themes)} thèmes")
 
 
 if __name__ == "__main__":

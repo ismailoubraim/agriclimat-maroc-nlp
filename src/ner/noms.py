@@ -24,6 +24,8 @@ def cle_mot(mot: str) -> str:
     m = m.replace("œ", "oe")
     if m in EQUIVALENTS:
         return EQUIVALENTS[m]
+    if re.fullmatch(r"[ivx]+", m):  # chiffre romain : « Hassan II » n'est pas « Hassan I »
+        return m
     m = re.sub(r"([a-z])\1", r"\1", m)
     return m[:-1] if len(m) > 3 and m[-1] in "sx" else m
 

@@ -35,7 +35,7 @@ Deux origines, toujours distinguées :
 
 La collecte respecte `robots.txt`, avec un délai entre deux requêtes.
 
-État du corpus utilisé pour tous les résultats de ce rapport (23 décembre 2026,
+État du corpus utilisé pour les évaluations de ce rapport (23 décembre 2026,
 avant la collecte du soir ; le dashboard, lui, continue de grandir) :
 
 | origine | gardés | écartés | échec d'extraction |
@@ -59,13 +59,14 @@ site plutôt que le sujet.
 
 **L'annotation est faite surtout par un modèle de langue** (Claude Code), avec
 un guide écrit pour chaque tâche, sans voir la source, la date ni les
-prédictions des modèles.
+prédictions des modèles. Le guide des types (version 1.1) a été validé par l'auteur du projet.
 
 | tâche | articles annotés | vérification humaine |
 |---|---:|---|
 | pertinence | 1 035, dont 18 par un humain | échantillon de 30 relu ; accord de 16 sur 18 avec les étiquettes humaines (kappa 0,78) |
 | type d'événement | 372 | aucune |
-| entités et faits | 60 (20 réglage, 40 test) | aucune |
+| entités et faits, première version | 60 (20 réglage, 40 test) | aucune |
+| faits fiables, seconde version | 100 (60 réglage, 40 nouveau test) | aucune |
 
 Conséquence : les scores mesurent surtout l'accord avec ce modèle de langue, pas
 avec un expert humain.
@@ -103,15 +104,45 @@ seul jeu. Train 232, validation 44, test 95.
 | modèle | F1 macro validation | F1 macro test | exactitude test |
 |---|---:|---:|---:|
 | catégorie majoritaire | 0,05 | 0,09 | 0,37 |
-| **TF-IDF + régression logistique** | 0,92 | **0,75** | 0,73 |
 | zero-shot NLI (mDeBERTa, sans entraînement) | 0,49 | 0,45 | 0,47 |
+| TF-IDF + régression logistique | 0,92 | 0,75 | 0,73 |
+| **CamemBERT, moyenne de 3 graines** | 0,84 ± 0,01 | **0,83 ± 0,04** | 0,84 ± 0,03 |
+| CamemBERT, graine choisie sur la validation (43) | 0,83 | 0,80 | 0,81 |
 
-Le modèle simple gagne nettement. Son exactitude sur le test est comprise entre
-0,63 et 0,81 (intervalle à 95 %) : la validation, trop petite, était trop
-optimiste. Sur les premiers articles nouveaux, la
-probabilité donnée par le modèle est basse (0,18 à 0,29) : ses choix sont peu sûrs.
-Un notebook CamemBERT est prêt pour ces mêmes jeux, mais il n'a pas encore été
-lancé.
+**CamemBERT est adopté**, selon une règle fixée avant la comparaison : une
+moyenne supérieure à 0,75, et une graine choisie qui a plus souvent raison que
+TF-IDF quand ils sont en désaccord. Sur 21 désaccords, elle a raison 13 fois,
+TF-IDF 5 fois, aucun des deux 3 fois.
+
+| catégorie (articles de test) | TF-IDF | CamemBERT, moyenne | graine 43 |
+|---|---:|---:|---:|
+| infrastructures de l'eau (10) | 0,77 | 0,76 ± 0,04 | 0,72 |
+| marchés et prix (16) | 0,83 | 0,90 ± 0,02 | 0,91 |
+| météo et inondations (5) | 1,00 | 0,97 ± 0,05 | 0,91 |
+| politiques et aides (10) | 0,55 | 0,72 ± 0,07 | 0,67 |
+| production agricole (35) | 0,74 | 0,90 ± 0,02 | 0,88 |
+| sécheresse et ressources (19) | 0,64 | 0,74 ± 0,07 | 0,69 |
+
+Le gain se voit surtout sur l'archive (exactitude de 0,67 à 0,83 en moyenne, 64
+articles). Sur le flux, les deux modèles se valent (0,84 et 0,86, 31 articles).
+
+**Pourquoi TF-IDF passait-il de 0,92 en validation à 0,75 au test ?**
+
+- Le réglage du modèle (C) a été choisi sur ces mêmes 44 articles, parmi 7
+  valeurs : on garde la plus flatteuse (les autres donnent de 0,82 à 0,90).
+- Les articles de validation sont plus faciles. En validation croisée, sans
+  aucun choix de réglage, ils donnent 0,86 et ceux du test 0,77.
+- Le test contient deux fois plus de production agricole (37 % contre 18 %), une
+  catégorie que TF-IDF confond avec les politiques agricoles.
+- Le hasard seul n'explique pas l'écart : parmi 5 000 tirages de 44 articles dans le
+  test, 0,4 % atteignent 0,92.
+
+Le score du test est donc le bon ordre de grandeur, pas celui de la validation.
+
+**Une probabilité basse annonce souvent une erreur** (AUC de 0,83 en validation
+et 0,72 au test). Sous 0,44, seuil choisi sur la validation, le dashboard affiche
+« incertain ». Sur le test, l'exactitude est de 0,73 sous ce seuil et de 0,87
+au-dessus. L'indication est utile mais large : elle touche 41 articles sur 95.
 
 ### 4.3 Entités
 
@@ -132,20 +163,37 @@ Le champ `region_souss` indique si l'article porte sur Souss-Massa : précision
 
 ### 4.4 Faits chiffrés
 
-Des règles repèrent un nombre et son unité, en déduisent l'indicateur, puis
-cherchent le sujet, la date et le lieu les plus proches. La phrase source est
-toujours gardée.
+**Première version : tous les indicateurs.** Des règles repèrent un nombre et son
+unité, en déduisent l'indicateur (taux, volume, pluie, surface, production, prix,
+montant), puis cherchent le sujet, la date et le lieu les plus proches. Au test,
+le nombre est en général juste, mais le fait complet est rarement bon : le sujet
+n'est correct que dans 60 % des cas. Un tel résultat ne peut pas être affiché.
 
-| jeu | mesure | précision | rappel | F1 |
-|---|---|---:|---:|---:|
-| réglage (20 articles, 92 faits) | fait complet | 0,79 | 0,77 | 0,78 |
-| test (40 articles, 165 faits) | indicateur + valeur + unité | 0,89 | 0,81 | 0,85 |
-| test (40 articles, 165 faits) | **fait complet** | 0,38 | 0,35 | **0,36** |
+**Seconde version : les faits « fiables ».** On se limite au taux de remplissage
+et au volume stocké d'un barrage **nommé**, dans la même proposition que le
+nombre. Les gains, capacités, dotations par habitant, comparaisons et totaux sont
+exclus. Le lieu est le bassin du barrage, pris dans le dictionnaire. Un taux
+hors de 0 à 100 % ou un volume supérieur à la capacité connue est refusé. Un
+nouveau test de 40 articles a été annoté avant d'écrire les règles, et l'ancien
+test est devenu un jeu de réglage.
 
-Le bon chiffre est en général trouvé, mais seul un fait sur trois environ est entièrement
-juste. **Le point faible est le sujet**, correct dans 60 % des cas (date 89 %,
-lieu 92 %). L'écart avec le jeu de réglage montre un surajustement : 20
-articles ne suffisent pas pour écrire des règles générales.
+| version | test | faits annotés | précision | rappel | F1 |
+|---|---|---:|---:|---:|---:|
+| 1. tous les faits | 40 articles | 165 | 0,38 | 0,35 | 0,36 |
+| **2. faits fiables** | 40 autres articles, citant un barrage | 159 | **0,99** | **0,75** | **0,86** |
+
+Les deux lignes ne mesurent pas la même tâche : la seconde est plus étroite et
+plus facile. Le progrès vient surtout du choix de ne garder que ce qui est sûr.
+
+À lire avec prudence :
+
+- sur 121 faits trouvés, 85 viennent de quatre articles rédigés sur le même
+  modèle ; en dehors d'eux, la précision est de 0,97 (35 sur 36) ;
+- l'annotateur a lu le test avant d'écrire les règles : un test annoté par une
+  autre personne serait plus sévère.
+
+La précision dépasse le seuil de 0,80 fixé à l'avance : le dashboard affiche donc
+ces faits, et eux seuls. Les autres restent en base, sans être montrés.
 
 ### 4.5 Thèmes
 
@@ -166,14 +214,22 @@ thème ; on les rattache au thème le plus proche, avec moins de certitude.
 - **Pertinence** : 9 des 15 faux positifs du flux parlent d'énergie ou de
   biodiversité. Plusieurs citent un organisme dont le nom contient « eau »
   (Agence nationale des eaux et forêts) : le modèle semble réagir au mot.
-- **Type d'événement** : la catégorie « politiques et aides » attire trop
-  d'articles (précision 0,42), surtout sur la production agricole. La moitié
-  des articles sur la sécheresse sont manqués (rappel 0,47), souvent rangés dans
-  les infrastructures : le vocabulaire de l'eau est le même.
+- **Type d'événement** : avec CamemBERT, la principale confusion reste entre
+  sécheresse et infrastructures (5 articles sur 19) : le vocabulaire de l'eau est
+  le même. TF-IDF rangeait aussi 9 articles de production agricole dans les
+  politiques ; CamemBERT n'en garde que 2.
 - **Entités** : noms coupés ou trop longs (« Institut méditerranéen de
   biodiversité… » classé comme lieu), organismes rares absents du
   dictionnaire, barrages au nom ambigu (Ibn Battouta, Abdelkrim Khattabi).
-- **Faits** :
+- **Sigles** : des sigles étaient pris pour des lieux (STEP, station d'épuration ;
+  RN1, une route). Un sigle inconnu n'est plus jamais un lieu.
+- **Chiffres romains** : « Hassan II » était confondu avec « Hassan 1er », deux
+  barrages différents. Erreur trouvée en relisant les faits, puis corrigée.
+- **Faits fiables** : la seule erreur du test prend la capacité d'un barrage en
+  construction (M'dez, 700 millions de m³) pour un volume stocké. Les oublis
+  viennent surtout de noms absents du dictionnaire (Rkiza, Daourat) ou de
+  tournures rares.
+- **Faits, première version** :
   - un mot générique remplace le vrai sujet (« budget » au lieu de
     « irrigation ») ;
   - les listes « X à 63,5 %, Y à 85,6 % » décalent les noms et les chiffres ;
@@ -184,11 +240,12 @@ thème ; on les rattache au thème le plus proche, avec moins de certitude.
 
 Le dashboard Streamlit lit MySQL, qui contient les titres, un court extrait, le lien et
 les résultats, mais pas le texte complet. Il a six pages : vue générale,
-Souss-Massa, barrages et faits chiffrés (avec phrase source et lien), thèmes et
+Souss-Massa, barrages (faits fiables, avec phrase source et lien), thèmes et
 entités (avec une carte), recherche, méthode et limites.
 
 Le flux quotidien et l'archive ne sont jamais confondus, et les reprises ne
-comptent pas comme de nouveaux articles. Chaque soir à 19 h, une tâche planifiée
+comptent pas comme de nouveaux articles. Une page séparée (`dashboard/relecture.py`)
+permet à un humain de relire 30 types et 20 entités, et calcule le taux d'accord. Chaque soir à 19 h, une tâche planifiée
 collecte, analyse et met à jour MySQL. L'échec d'une étape d'analyse ne bloque pas
 la collecte.
 
@@ -198,21 +255,21 @@ la collecte.
    aucune pour les types, les entités et les faits.
 2. **Petits jeux de test** (40 à 370 articles) : quelques articles suffisent à
    déplacer un score.
-3. **CamemBERT dépend de la graine** (± 0,13 de F1 pour la pertinence).
+3. **CamemBERT dépend de la graine** (± 0,13 de F1 pour la pertinence, ± 0,04
+   pour les types).
 4. **Même annotateur pour le test et les règles** (entités et faits) : ces
-   scores sont probablement un peu optimistes.
+   scores sont probablement optimistes.
 5. **L'archive est surtout choisie par mots-clés** et vient de quatre médias.
    Les évolutions avant décembre 2026 ne mesurent pas toute l'actualité.
 6. **Presse francophone seulement** : la presse arabophone est absente.
-7. **Faits chiffrés à vérifier** : ils aident à trouver une information, pas à la
-   certifier.
+7. **Faits limités aux barrages nommés** : pluie, prix, surfaces et montants
+   restent en base, mais leur extraction n'est pas assez sûre pour être montrée.
 
 ## 8. Perspectives
 
-- Faire relire par un humain un échantillon de types, d'entités et de faits.
-- Entraîner CamemBERT sur les types d'événement (notebook 03, prêt).
-- Refaire la règle du sujet des faits (listes, tableaux, sujets génériques) et la
-  mesurer sur un nouveau jeu de test.
+- Terminer la relecture humaine des types et des entités, et l'étendre aux faits.
+- Étendre les faits fiables à un autre indicateur (les prix, par exemple), avec un
+  nouveau test annoté par une autre personne.
 - Réentraîner la pertinence avec les faux positifs du flux.
 - Accumuler plusieurs mois de flux pour mesurer de vraies évolutions.
 - Ajouter la presse arabophone.
