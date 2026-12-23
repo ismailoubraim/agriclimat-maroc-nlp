@@ -391,11 +391,12 @@ entités → faits chiffrés → thèmes → MySQL → ce dashboard.
 
 **À savoir avant d'utiliser ces chiffres**
 - Les annotations de référence ont été faites surtout par un modèle de langue (Claude Code), relues en partie par
-  un humain pour la pertinence. Pour les types, les entités et les faits, il n'y a pas eu de relecture humaine.
+  un humain : un échantillon pour la pertinence, 30 articles pour les types (29 validés). Les entités n'ont pas été relues.
 - Les jeux de test sont petits : un écart de quelques points entre deux modèles n'est pas une preuve.
 - CamemBERT donne des résultats différents selon la graine aléatoire (voir les ± ci-dessous).
 - Pour les entités et les faits, le même annotateur a écrit les règles et annoté le test : ces scores sont
-  probablement un peu optimistes.
+  probablement optimistes.
+- Peu d'articles portent sur Souss-Massa : la page régionale donne des exemples, pas des tendances.
 - L'archive a été choisie surtout par mots-clés : elle ne représente pas toute l'actualité.
 - Une reprise du même texte par un autre média n'est pas comptée comme un nouvel article.
 """)

@@ -56,28 +56,72 @@ projet-nlp-souss/
 
 ## Installation (en local)
 
-Prérequis : Python ≥ 3.10, MongoDB installé en local et Docker (pour MySQL).
+Prérequis : Linux, Python ≥ 3.10, [MongoDB Community](https://www.mongodb.com/docs/manual/administration/install-on-linux/)
+et ses outils (`mongodump`, `mongorestore`), Docker (pour MySQL), et environ
+10 Go libres.
 
 ```bash
+# 0. Récupérer le code (dépôt privé : il faut un accès GitHub)
+git clone https://github.com/ismailoubraim/projet-nlp-souss.git
+cd projet-nlp-souss
+
 # 1. Environnement virtuel
 python3 -m venv .venv
 source .venv/bin/activate
 
 # 2. Dépendances + installation du projet en mode "éditable"
-#    (permet `from src... import ...` depuis n'importe où, notebooks compris)
+#    (permet `from src... import ...` depuis n'importe où, notebooks compris).
+#    torch d'abord, en version CPU : sinon pip prend la version GPU, bien plus lourde.
+pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 pip install -e .
 
-# 3. Configuration : copier le modèle puis l'adapter si besoin
-cp .env.example .env          # contient MONGO_URI=mongodb://localhost:27017
+# 3. Configuration : copier le modèle, puis choisir un mot de passe dans
+#    MYSQL_PASSWORD (avant de lancer MySQL : il est fixé à la création)
+cp .env.example .env
 
 # 4. Démarrer MongoDB (Ubuntu)
 sudo systemctl start mongod
 # (optionnel) le démarrer automatiquement au boot :
 sudo systemctl enable mongod
+
+# 5. Télécharger une fois les deux modèles de Hugging Face (entités et thèmes).
+#    La chaîne quotidienne travaille ensuite hors ligne : sans cette étape, elle
+#    écrit « ÉCHEC » pour les entités et les thèmes.
+python -c "from transformers import pipeline; pipeline('ner', model='Jean-Baptiste/camembert-ner')"
+python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"
 ```
 
 Le fichier `.env` n'est jamais versionné (il est dans `.gitignore`).
+
+### Récupérer les données et les modèles
+
+GitHub ne contient ni les articles, ni les annotations, ni les modèles entraînés.
+**Sans eux, seuls la collecte et le prétraitement fonctionnent.** Les annotations
+n'existent que dans MongoDB : il faut les sauvegarder.
+
+Sur l'ancien ordinateur (`data/raw/` n'est pas versionné) :
+
+```bash
+mongodump --db nlp_souss --gzip --archive=data/raw/sauvegarde_nlp_souss.gz
+```
+
+Copier ensuite ce fichier et les dossiers `models/`, `data/annotated/` et
+`data/predictions/` sur un disque ou un Drive **privé** (textes de presse
+complets), puis aux mêmes endroits sur le nouvel ordinateur. Là :
+
+```bash
+mongorestore --gzip --archive=data/raw/sauvegarde_nlp_souss.gz
+bash scripts/demarrer_mysql_docker.sh        # attendre environ 30 s la première fois
+python scripts/transferer_mysql.py
+streamlit run dashboard/app.py               # http://localhost:8501
+bash scripts/installer_collecte_systemd.sh   # chaîne quotidienne à 19 h
+```
+
+**Sans sauvegarde**, il faut tout refaire dans l'ordre des modules : collecte et
+archive (0), prétraitement (1), annotation puis entraînement (2 et 3, CamemBERT sur
+Colab), entités et faits (4 et 5), thèmes (6). Les articles et les annotations
+seront différents, donc les scores aussi.
 
 ## Module 0 : collecte du corpus
 
@@ -89,6 +133,10 @@ python -m src.collect.test_feeds
 python scripts/collecter.py
 python scripts/collecter.py --max 5           # test rapide : 5 articles par flux
 python scripts/collecter.py --source agri     # seulement les flux dont le nom contient "agri"
+
+# Archive (2016 à 2026) : --simulation montre la sélection sans rien collecter
+python scripts/archiver.py --simulation
+python scripts/archiver.py
 
 # État du corpus : total, sources, dates, longueurs, textes vides, exemples
 python scripts/verifier_corpus.py
@@ -175,8 +223,8 @@ sujet sont conservés pour servir d'exemples négatifs au classifieur (module 2)
 | `langue` | vide pour l'instant (rempli au module 1) |
 | `statut` | `brut`, ou `echec_extraction` si le texte est vide ou inutilisable (texte parasite, paywall) |
 | `erreur_extraction` | raison de l'échec (`None` si tout va bien) |
-| `type_source` | `rss` ou `google_news` |
-| `requete` | mot-clé Google News à l'origine de l'article. **Ne jamais l'utiliser comme feature d'un classifieur** (fuite d'information). |
+| `type_source` | `rss`, `archive_ciblee` ou `archive_aleatoire` |
+| `requete` | mot-clé à l'origine de l'article, s'il y en a un. **Ne jamais l'utiliser comme feature d'un classifieur** (fuite d'information). |
 | `resume_rss` | description fournie par le flux |
 
 ### Sources
@@ -508,8 +556,8 @@ Organisation sur Drive :
 ```
 MyDrive/projet-nlp-souss/
 ├── annotated/     # copie de data/annotated/ (jeux du module 2 et types_*.jsonl)
-├── models/        # camembert-pertinence/ (v1) et camembert-pertinence-v2/
-└── predictions/   # camembert_*.jsonl (v1) et v2/ (prédictions et rapport de la v2)
+├── models/        # camembert-pertinence/ (v1), camembert-pertinence-v2/ et camembert-types/
+└── predictions/   # camembert_*.jsonl (v1), v2/ (pertinence) et types/
 ```
 
 1. En local : `python scripts/exporter_annotations.py`, puis dépose le

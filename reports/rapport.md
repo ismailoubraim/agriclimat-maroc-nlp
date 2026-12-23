@@ -63,13 +63,27 @@ prédictions des modèles. Le guide des types (version 1.1) a été validé par 
 
 | tâche | articles annotés | vérification humaine |
 |---|---:|---|
-| pertinence | 1 035, dont 18 par un humain | échantillon de 30 relu ; accord de 16 sur 18 avec les étiquettes humaines (kappa 0,78) |
-| type d'événement | 372 | aucune |
+| pertinence | 1 035, dont 18 par un humain | échantillon de 30 relu ; accord de 16 sur 18 avec les étiquettes humaines (kappa 0,78), que l'annotateur avait déjà vues |
+| type d'événement | 372 | 30 types relus ; 29 validés, 1 corrigé |
 | entités et faits, première version | 60 (20 réglage, 40 test) | aucune |
-| faits fiables, seconde version | 100 (60 réglage, 40 nouveau test) | aucune |
+| faits fiables, seconde version | 100 (60 réglage, 40 nouveau test) | 20 faits contrôlés à la main : [X] erreurs |
 
 Conséquence : les scores mesurent surtout l'accord avec ce modèle de langue, pas
 avec un expert humain.
+
+**Relecture des types par l'auteur** (23 décembre 2026, `dashboard/relecture.py`).
+Sur 30 articles tirés au hasard, 29 types sont validés, soit 97 % (entre 83 et
+99 % à 95 %, car l'échantillon est petit) : 27 sur 28 pour les types annotés, 2
+sur 2 pour ceux que CamemBERT a donnés. La proposition était affichée avant la
+réponse, ce qui pousse à l'accepter.
+
+| désaccord | proposé | réponse de l'auteur |
+|---|---|---|
+| « Récession, sécheresse, psychose collective... le CMC dissèque » | production agricole | sécheresse et ressources |
+
+Cet article est dans le jeu de test. L'étiquette et les scores n'ont pas été
+modifiés. Un seul désaccord ne montre pas d'erreur systématique. La relecture des
+20 entités reste à faire.
 
 ## 4. Méthode et résultats par module
 
@@ -99,7 +113,7 @@ vraiment (précision 0,82).
 Six catégories (et « autre », presque vide) : météo et inondations, sécheresse
 et ressources, infrastructures de l'eau, production agricole, marchés et prix,
 politiques et aides. Les articles qui racontent le même événement sont dans un
-seul jeu. Train 232, validation 44, test 95.
+seul jeu. Train 232, validation 44, test 95 (le seul article « autre » est mis de côté).
 
 | modèle | F1 macro validation | F1 macro test | exactitude test |
 |---|---:|---:|---:|
@@ -152,11 +166,13 @@ Quatre types : lieu, barrage, organisme, culture (élevage compris). F1 sur les
 | modèle | lieu | barrage | organisme | culture | ensemble |
 |---|---:|---:|---:|---:|---:|
 | spaCy seul | 0,68 | 0,00 | 0,46 | 0,00 | 0,49 |
-| CamemBERT NER seul | 0,76 | 0,00 | 0,58 | 0,00 | 0,58 |
-| **CamemBERT NER + dictionnaires** | 0,89 | 0,97 | 0,87 | 0,96 | **0,91** |
+| CamemBERT NER seul | 0,77 | 0,00 | 0,59 | 0,00 | 0,58 |
+| **CamemBERT NER + dictionnaires** | 0,90 | 0,97 | 0,87 | 0,96 | **0,91** |
 
 Les modèles génériques ne connaissent ni les barrages ni les cultures. Les
 dictionnaires apportent ces deux types et réunissent les variantes d'un nom.
+Ces scores ont été recalculés après la correction des sigles (partie 5), sur un
+test déjà vu : ils montrent l'absence de régression, pas un progrès.
 
 Le champ `region_souss` indique si l'article porte sur Souss-Massa : précision
 1,00 et rappel 0,83, mais sur 6 cas positifs seulement.
@@ -227,8 +243,9 @@ thème ; on les rattache au thème le plus proche, avec moins de certitude.
   barrages différents. Erreur trouvée en relisant les faits, puis corrigée.
 - **Faits fiables** : la seule erreur du test prend la capacité d'un barrage en
   construction (M'dez, 700 millions de m³) pour un volume stocké. Les oublis
-  viennent surtout de noms absents du dictionnaire (Rkiza, Daourat) ou de
-  tournures rares.
+  viennent surtout de phrases que les règles ne savent pas lire : 33 des 39 faits
+  manqués concernent un barrage connu. Les 6 autres portent un nom absent du
+  dictionnaire (Rkiza, Daourat…).
 - **Faits, première version** :
   - un mot générique remplace le vrai sujet (« budget » au lieu de
     « irrigation ») ;
@@ -245,29 +262,35 @@ entités (avec une carte), recherche, méthode et limites.
 
 Le flux quotidien et l'archive ne sont jamais confondus, et les reprises ne
 comptent pas comme de nouveaux articles. Une page séparée (`dashboard/relecture.py`)
-permet à un humain de relire 30 types et 20 entités, et calcule le taux d'accord. Chaque soir à 19 h, une tâche planifiée
-collecte, analyse et met à jour MySQL. L'échec d'une étape d'analyse ne bloque pas
-la collecte.
+permet à un humain de relire 30 types et 20 entités, et calcule le taux d'accord.
+Chaque soir à 19 h, une tâche planifiée collecte, analyse et met à jour MySQL.
+L'échec d'une étape d'analyse ne bloque pas la collecte.
 
 ## 7. Limites
 
-1. **Annotation par un modèle de langue**, avec peu de relecture humaine, et
-   aucune pour les types, les entités et les faits.
+1. **Annotation surtout par un modèle de langue**, avec peu de relecture humaine
+   (partie 3). Les entités n'ont pas encore été relues.
 2. **Petits jeux de test** (40 à 370 articles) : quelques articles suffisent à
-   déplacer un score.
+   déplacer un score. Certaines catégories n'y ont que 5 ou 10 articles.
 3. **CamemBERT dépend de la graine** (± 0,13 de F1 pour la pertinence, ± 0,04
    pour les types).
-4. **Même annotateur pour le test et les règles** (entités et faits) : ces
-   scores sont probablement optimistes.
-5. **L'archive est surtout choisie par mots-clés** et vient de quatre médias.
+4. **Test des faits lu avant d'écrire les règles.** Le même modèle de langue a
+   annoté le test, puis écrit les règles (entités et faits). La précision de 0,99
+   est donc probablement optimiste ; de plus, 85 des 121 faits trouvés viennent
+   de quatre articles au même format.
+5. **Peu d'articles sur Souss-Massa** : 55 sur 393 (14 %) dans le dashboard au 23
+   décembre, et 13 faits fiables sur ses barrages. La détection de la région n'a
+   été testée que sur 6 cas positifs. Le zoom régional donne des exemples, pas des
+   tendances.
+6. **L'archive est surtout choisie par mots-clés** et vient de quatre médias.
    Les évolutions avant décembre 2026 ne mesurent pas toute l'actualité.
-6. **Presse francophone seulement** : la presse arabophone est absente.
-7. **Faits limités aux barrages nommés** : pluie, prix, surfaces et montants
+7. **Presse francophone seulement** : la presse arabophone est absente.
+8. **Faits limités aux barrages nommés** : pluie, prix, surfaces et montants
    restent en base, mais leur extraction n'est pas assez sûre pour être montrée.
 
 ## 8. Perspectives
 
-- Terminer la relecture humaine des types et des entités, et l'étendre aux faits.
+- Relire les 20 entités, puis faire annoter un test complet par une autre personne.
 - Étendre les faits fiables à un autre indicateur (les prix, par exemple), avec un
   nouveau test annoté par une autre personne.
 - Réentraîner la pertinence avec les faux positifs du flux.

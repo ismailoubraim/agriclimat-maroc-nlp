@@ -721,6 +721,12 @@ textes incomplets) et la procédure d'annotation.
   dictionnaire.
 - « Hassan II » n'est plus confondu avec « Hassan 1er ».
 
+### D47. La relecture ne change ni les étiquettes ni les scores (23/12/2026)
+- Les corrections de l'auteur restent dans la collection `relectures`. Changer une
+  étiquette de test après avoir vu les prédictions fausserait la mesure.
+- **Sauvegarde** : GitHub ne contient ni la base ni les modèles ; le README explique
+  comment les sauvegarder (`mongodump`) et les restaurer.
+
 ---
 
 ## Avancement
@@ -1927,3 +1933,38 @@ ce test ayant déjà été vu, cela montre seulement qu'il n'y a pas de régress
 
 **À faire** : la relecture humaine (30 types, 20 entités) ; vérifier le passage de
 19 h du 24/12, le premier avec CamemBERT pour les types.
+
+### 2026-12-23 — Relecture humaine, vérification du rapport et du README
+
+**Relecture par l'auteur** (D47)
+- **Types** : 30 sur 30 relus, 29 validés (97 %, entre 83 et 99 % à 95 %). 27 sur
+  28 pour les types annotés, 2 sur 2 pour CamemBERT.
+- **Seul désaccord** : « Récession, sécheresse, psychose collective... le CMC
+  dissèque », proposé en production agricole, corrigé en sécheresse et ressources.
+  L'article est dans le test ; étiquette et scores inchangés. Pas d'erreur
+  systématique visible avec un seul cas.
+- **Entités** : 0 réponse sur 20 dans la base. À faire.
+- **Faits fiables** : 20 contrôlés à la main, [X] erreurs (nombre à compléter).
+
+**Rapport** : chiffres comparés aux fichiers de résultats et à la base.
+- Corrigé : trois F1 du tableau des entités, restés à la valeur d'avant la correction
+  des sigles (0,76, 0,58 et 0,89 deviennent 0,77, 0,59 et 0,90).
+- Corrigé : les faits manqués ne viennent pas surtout de noms absents du
+  dictionnaire (6 sur 39 seulement).
+- Limites complétées : test des faits lu avant les règles, peu d'articles sur
+  Souss-Massa (55 sur 393, 13 faits fiables).
+
+**Chaîne quotidienne** : passage du 23/12 à 19 h réussi, sans « ÉCHEC ». Il a eu lieu
+avant l'adoption de CamemBERT pour les types ; le prochain est le 24/12 à 19 h.
+
+**README** testé sur un clone neuf (nouvel environnement Python, base et MySQL
+d'essai, supprimés ensuite) : mêmes nombres qu'ici après restauration (393 articles,
+4 196 entités, 230 faits fiables). Les étapes d'analyse y ont classé 3 articles avec
+CamemBERT. Ajouté : `torch` en version CPU, sauvegarde et restauration, modèles à
+télécharger avant la chaîne hors ligne (sinon « ÉCHEC » pour les entités et les
+thèmes), commande de l'archive.
+- Non testé : le timer systemd sur un autre ordinateur, et le téléchargement complet
+  des modèles de Hugging Face (arrêté, connexion lente).
+
+**À faire** : les 20 entités ; le nombre d'erreurs sur les faits ; lire `cron.log`
+après le 24/12 à 19 h.
