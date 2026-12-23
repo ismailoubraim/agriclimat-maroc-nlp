@@ -1878,7 +1878,7 @@ l'utilisateur)
 - **À surveiller** : sur ces 20 articles, la probabilité de la catégorie est
   basse (0,18 à 0,29), et la pollution d'un oued est rangée dans la météo. Trois
   articles au moins parlent de pêche ou d'aquaculture en mer, hors du guide de
-  pertinence selon la règle 14 : à relire.
+  pertinence selon la règle 14 : erreurs probables, non corrigées.
 
 
 **Étape 8 : rapport** : `reports/rapport.md`.
@@ -1931,8 +1931,8 @@ ce test ayant déjà été vu, cela montre seulement qu'il n'y a pas de régress
   collectés, 2 pertinents), avant ces changements. Étapes d'analyse relancées
   après : aucune erreur, mais il n'y avait pas de nouvel article à traiter.
 
-**À faire** : la relecture humaine (30 types, 20 entités) ; vérifier le passage de
-19 h du 24/12, le premier avec CamemBERT pour les types.
+**À faire** : la relecture humaine (faite le 23/12, entrée suivante) ; vérifier le passage
+de 19 h du 24/12, le premier avec CamemBERT pour les types.
 
 ### 2026-12-23 — Relecture humaine, vérification du rapport et du README
 
@@ -1943,8 +1943,11 @@ ce test ayant déjà été vu, cela montre seulement qu'il n'y a pas de régress
   dissèque », proposé en production agricole, corrigé en sécheresse et ressources.
   L'article est dans le test ; étiquette et scores inchangés. Pas d'erreur
   systématique visible avec un seul cas.
-- **Entités** : 0 réponse sur 20 dans la base. À faire.
-- **Faits fiables** : 20 contrôlés à la main, [X] erreurs (nombre à compléter).
+- **Entités** : 20 sur 20 validées (entre 84 et 100 % à 95 %).
+- **Faits fiables** : 20 contrôlés à la main avec leur phrase source, 0 erreur
+  (entre 84 et 100 % à 95 %).
+- **Prudence** : les échantillons sont petits, et la relecture porte sur ce qui a été
+  extrait : elle ne mesure ni les entités ni les faits oubliés.
 
 **Rapport** : chiffres comparés aux fichiers de résultats et à la base.
 - Corrigé : trois F1 du tableau des entités, restés à la valeur d'avant la correction
@@ -1966,5 +1969,4 @@ thèmes), commande de l'archive.
 - Non testé : le timer systemd sur un autre ordinateur, et le téléchargement complet
   des modèles de Hugging Face (arrêté, connexion lente).
 
-**À faire** : les 20 entités ; le nombre d'erreurs sur les faits ; lire `cron.log`
-après le 24/12 à 19 h.
+**À faire** : lire `cron.log` après le 24/12 à 19 h.

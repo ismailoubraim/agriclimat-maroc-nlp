@@ -65,25 +65,39 @@ prédictions des modèles. Le guide des types (version 1.1) a été validé par 
 |---|---:|---|
 | pertinence | 1 035, dont 18 par un humain | échantillon de 30 relu ; accord de 16 sur 18 avec les étiquettes humaines (kappa 0,78), que l'annotateur avait déjà vues |
 | type d'événement | 372 | 30 types relus ; 29 validés, 1 corrigé |
-| entités et faits, première version | 60 (20 réglage, 40 test) | aucune |
-| faits fiables, seconde version | 100 (60 réglage, 40 nouveau test) | 20 faits contrôlés à la main : [X] erreurs |
+| entités et faits, première version | 60 (20 réglage, 40 test) | 20 entités extraites relues, 20 validées ; aucune pour ces faits |
+| faits fiables, seconde version | 100 (60 réglage, 40 nouveau test) | 20 faits extraits contrôlés avec leur phrase source, 0 erreur |
 
 Conséquence : les scores mesurent surtout l'accord avec ce modèle de langue, pas
 avec un expert humain.
 
-**Relecture des types par l'auteur** (23 décembre 2026, `dashboard/relecture.py`).
-Sur 30 articles tirés au hasard, 29 types sont validés, soit 97 % (entre 83 et
-99 % à 95 %, car l'échantillon est petit) : 27 sur 28 pour les types annotés, 2
-sur 2 pour ceux que CamemBERT a donnés. La proposition était affichée avant la
-réponse, ce qui pousse à l'accepter.
+**Relecture par l'auteur** (23 décembre 2026 ; types et entités tirés au hasard
+dans `dashboard/relecture.py`, faits contrôlés à la main).
+
+| élément relu | validés | taux d'accord | intervalle à 95 % |
+|---|---:|---:|---|
+| types d'événement | 29 sur 30 | 97 % | 83 à 99 % |
+| entités extraites | 20 sur 20 | 100 % | 84 à 100 % |
+| faits fiables extraits | 20 sur 20 | 100 % | 84 à 100 % |
+
+Ces résultats sont à lire avec prudence :
+
+- **Les échantillons sont petits** : 20 sur 20 reste compatible avec environ 16 %
+  d'erreurs.
+- **Les oublis ne sont pas mesurés** : on a relu ce que le programme a extrait, pas
+  les entités ni les faits qu'il a manqués. Seul le rappel du test en donne une
+  idée (0,96 pour les entités, 0,75 pour les faits fiables).
+- La proposition était affichée avant la réponse, ce qui pousse à l'accepter.
+
+Pour les types, 28 articles sur 30 avaient été annotés (27 validés) et 2 classés par
+CamemBERT (2 validés). Le seul désaccord de toute la relecture :
 
 | désaccord | proposé | réponse de l'auteur |
 |---|---|---|
 | « Récession, sécheresse, psychose collective... le CMC dissèque » | production agricole | sécheresse et ressources |
 
 Cet article est dans le jeu de test. L'étiquette et les scores n'ont pas été
-modifiés. Un seul désaccord ne montre pas d'erreur systématique. La relecture des
-20 entités reste à faire.
+modifiés. Un seul désaccord ne montre pas d'erreur systématique.
 
 ## 4. Méthode et résultats par module
 
@@ -268,8 +282,9 @@ L'échec d'une étape d'analyse ne bloque pas la collecte.
 
 ## 7. Limites
 
-1. **Annotation surtout par un modèle de langue**, avec peu de relecture humaine
-   (partie 3). Les entités n'ont pas encore été relues.
+1. **Annotation surtout par un modèle de langue**, avec peu de relecture humaine :
+   30 types, 20 entités et 20 faits. Elle ne mesure ni les entités ni les faits
+   oubliés (partie 3).
 2. **Petits jeux de test** (40 à 370 articles) : quelques articles suffisent à
    déplacer un score. Certaines catégories n'y ont que 5 ou 10 articles.
 3. **CamemBERT dépend de la graine** (± 0,13 de F1 pour la pertinence, ± 0,04
@@ -290,7 +305,8 @@ L'échec d'une étape d'analyse ne bloque pas la collecte.
 
 ## 8. Perspectives
 
-- Relire les 20 entités, puis faire annoter un test complet par une autre personne.
+- Faire annoter un test complet par une autre personne, pour mesurer aussi les
+  oublis.
 - Étendre les faits fiables à un autre indicateur (les prix, par exemple), avec un
   nouveau test annoté par une autre personne.
 - Réentraîner la pertinence avec les faux positifs du flux.

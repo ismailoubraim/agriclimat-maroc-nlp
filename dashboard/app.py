@@ -391,7 +391,8 @@ entités → faits chiffrés → thèmes → MySQL → ce dashboard.
 
 **À savoir avant d'utiliser ces chiffres**
 - Les annotations de référence ont été faites surtout par un modèle de langue (Claude Code), relues en partie par
-  un humain : un échantillon pour la pertinence, 30 articles pour les types (29 validés). Les entités n'ont pas été relues.
+  un humain : un échantillon pour la pertinence, 30 types (29 validés), 20 entités et 20 faits fiables (tous validés).
+  Ces échantillons sont petits et ne mesurent ni les entités ni les faits oubliés.
 - Les jeux de test sont petits : un écart de quelques points entre deux modèles n'est pas une preuve.
 - CamemBERT donne des résultats différents selon la graine aléatoire (voir les ± ci-dessous).
 - Pour les entités et les faits, le même annotateur a écrit les règles et annoté le test : ces scores sont
