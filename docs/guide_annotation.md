@@ -1,6 +1,6 @@
 # Guide d'annotation : pertinence des articles
 
-**Projet :** projet-nlp-souss — Module 2 (classification de pertinence)
+**Projet :** AgriClimat Maroc — Module 2 (classification de pertinence)
 **Version :** 1.3 — 19/12/2026
 
 ---

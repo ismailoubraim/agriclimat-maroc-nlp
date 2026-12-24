@@ -8,9 +8,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "projet-nlp-souss"
+name = "agriclimat-maroc-nlp"
 version = "0.1.0"
-description = "Pipeline NLP de veille eau / climat / agriculture dans le Souss-Massa"
+description = "AgriClimat Maroc : pipeline NLP de veille eau, climat et agriculture"
 requires-python = ">=3.10"
 
 [tool.setuptools.packages.find]

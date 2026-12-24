@@ -1,14 +1,16 @@
-# Veille automatique sur l'eau, le climat et l'agriculture au Maroc, avec un zoom sur Souss-Massa
+# AgriClimat Maroc : veille automatique sur l'eau, le climat et l'agriculture
 
 Rapport de projet NLP, décembre 2026.
 
 ## 1. Contexte et objectif
 
 L'eau, le climat et l'agriculture sont liés au Maroc : une année sèche vide les
-barrages, réduit les récoltes et fait monter les prix. La région Souss-Massa
-est très concernée, car elle exporte des fruits et légumes et dépend de l'irrigation,
-des nappes et du dessalement. L'information existe, mais elle est dispersée
-dans des dizaines d'articles par jour.
+barrages, réduit les récoltes et fait monter les prix. L'information existe, mais
+elle est dispersée dans des dizaines d'articles par jour.
+
+AgriClimat Maroc porte sur tout le pays. Une vue du dashboard est consacrée à la
+région Souss-Massa, très concernée : elle exporte des fruits et légumes et dépend de
+l'irrigation, des nappes et du dessalement.
 
 Le projet construit une chaîne qui collecte la presse francophone marocaine,
 garde les articles utiles, en extrait des informations structurées et les
@@ -295,7 +297,7 @@ L'échec d'une étape d'analyse ne bloque pas la collecte.
    de quatre articles au même format.
 5. **Peu d'articles sur Souss-Massa** : 55 sur 393 (14 %) dans le dashboard au 23
    décembre, et 13 faits fiables sur ses barrages. La détection de la région n'a
-   été testée que sur 6 cas positifs. Le zoom régional donne des exemples, pas des
+   été testée que sur 6 cas positifs. La vue régionale donne des exemples, pas des
    tendances.
 6. **L'archive est surtout choisie par mots-clés** et vient de quatre médias.
    Les évolutions avant décembre 2026 ne mesurent pas toute l'actualité.

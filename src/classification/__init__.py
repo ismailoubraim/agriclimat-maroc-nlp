@@ -1,1 +1,1 @@
-"""Module classification du pipeline NLP Souss-Massa."""
+"""Module classification du pipeline AgriClimat Maroc."""

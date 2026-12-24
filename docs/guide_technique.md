@@ -8,7 +8,8 @@ Toutes les commandes se lancent depuis la racine du projet.
 Projet étudiant d'apprentissage du traitement automatique des langues (NLP).
 Il construit un pipeline qui collecte l'actualité marocaine francophone et en
 extrait de l'information sur l'eau (barrages, nappes, dessalement), le climat
-(sécheresse, pluies) et l'agriculture dans la région Souss-Massa.
+(sécheresse, pluies) et l'agriculture, dans tout le Maroc. Une page du
+dashboard est consacrée à la région Souss-Massa.
 
 **Livrable final : un tableau de bord Streamlit** (dossier `dashboard/`) qui lit
 les résultats dans MySQL et présente les articles, les entités, les faits
@@ -41,7 +42,7 @@ s'est arrêté.
 ## Arborescence
 
 ```
-projet-nlp-souss/
+agriclimat-maroc-nlp/
 ├── config/                 # sources.yaml (flux), dictionnaires.yaml (entités), themes.yaml (noms)
 ├── data/
 │   ├── raw/                # journaux de collecte (collecte.log)
@@ -67,8 +68,8 @@ et ses outils (`mongodump`, `mongorestore`), Docker (pour MySQL), et environ
 
 ```bash
 # 0. Récupérer le code
-git clone https://github.com/ismailoubraim/projet-nlp-souss.git
-cd projet-nlp-souss
+git clone https://github.com/ismailoubraim/agriclimat-maroc-nlp.git
+cd agriclimat-maroc-nlp
 
 # 1. Environnement virtuel
 python3 -m venv .venv
@@ -523,8 +524,8 @@ Google Drive.
 Le dépôt est public : aucun jeton GitHub n'est nécessaire.
 
 ```python
-!git clone -q https://github.com/ismailoubraim/projet-nlp-souss.git /content/projet-nlp-souss
-%cd /content/projet-nlp-souss
+!git clone -q https://github.com/ismailoubraim/agriclimat-maroc-nlp.git /content/agriclimat-maroc-nlp
+%cd /content/agriclimat-maroc-nlp
 
 !pip install -q -r requirements.txt
 !pip install -q -e .

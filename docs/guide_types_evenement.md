@@ -1,6 +1,6 @@
 # Guide d'annotation : type d'événement
 
-**Projet :** projet-nlp-souss — Module 3 (type d'événement)
+**Projet :** AgriClimat Maroc — Module 3 (type d'événement)
 **Version :** 1.1 — 23/12/2026
 
 ---

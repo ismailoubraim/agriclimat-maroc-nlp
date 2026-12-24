@@ -1,8 +1,9 @@
-# Veille NLP : eau, climat et agriculture au Maroc
+# AgriClimat Maroc
 
-Ce projet collecte chaque jour la presse marocaine francophone, repère les articles
+AgriClimat Maroc collecte chaque jour la presse marocaine francophone, repère les articles
 sur l'eau, le climat et l'agriculture, et en extrait des informations structurées,
-présentées dans un tableau de bord, avec un zoom sur la région Souss-Massa.
+présentées dans un tableau de bord. Il couvre tout le pays ; une page du tableau
+de bord est consacrée à la région Souss-Massa.
 
 ![Vue générale du tableau de bord](docs/images/vue_generale.png)
 
@@ -59,8 +60,8 @@ sur la validation, sans regarder le test. Détails et analyse des erreurs :
 Prérequis : Linux, Python ≥ 3.10, MongoDB et Docker.
 
 ```bash
-git clone https://github.com/ismailoubraim/projet-nlp-souss.git
-cd projet-nlp-souss
+git clone https://github.com/ismailoubraim/agriclimat-maroc-nlp.git
+cd agriclimat-maroc-nlp
 python3 -m venv .venv && source .venv/bin/activate
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt && pip install -e .

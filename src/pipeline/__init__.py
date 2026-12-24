@@ -1,1 +1,1 @@
-"""Module pipeline du pipeline NLP Souss-Massa."""
+"""Module pipeline du pipeline AgriClimat Maroc."""

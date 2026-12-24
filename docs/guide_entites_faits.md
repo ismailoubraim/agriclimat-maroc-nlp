@@ -1,6 +1,6 @@
 # Guide d'annotation : entités et faits chiffrés
 
-**Projet :** projet-nlp-souss — Modules 4 (entités) et 5 (faits)
+**Projet :** AgriClimat Maroc — Modules 4 (entités) et 5 (faits)
 **Version :** 1.1 — 23/12/2026 (ajout de la partie 5 : faits fiables ; les parties 1 à 4 ne changent pas)
 
 On annote un **extrait** de l'article : le titre et les 3 500 premiers

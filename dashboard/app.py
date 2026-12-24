@@ -1,5 +1,5 @@
 """
-Dashboard du projet : eau, climat et agriculture au Maroc, zoom Souss-Massa.
+Dashboard d'AgriClimat Maroc : eau, climat et agriculture, avec une vue Souss-Massa.
 
 Toutes les données viennent de MySQL (scripts/transferer_mysql.py). Les scores
 de la page « Méthode et limites » sont lus dans les rapports de reports/, pour
@@ -23,7 +23,7 @@ sys.path.insert(0, str(RACINE))
 
 from src.pipeline.mysql import connecter_mysql  # noqa: E402
 
-st.set_page_config(page_title="Veille eau, climat et agriculture", page_icon="💧", layout="wide")
+st.set_page_config(page_title="AgriClimat Maroc", page_icon="💧", layout="wide")
 
 BLEU, ORANGE = "#257de0", "#f47230"
 ORIGINES = {"flux": "Flux quotidien", "archive": "Archive"}
@@ -184,7 +184,8 @@ def filtre_origine() -> pd.DataFrame:
 # --- Pages -----------------------------------------------------------------------
 
 def page_generale() -> None:
-    st.title("Eau, climat et agriculture au Maroc")
+    st.title("AgriClimat Maroc")
+    st.caption("L'eau, le climat et l'agriculture au Maroc, d'après la presse francophone.")
     cols = st.columns(4)
     cols[0].metric("Articles pertinents", nombre(len(ARTICLES)))
     cols[1].metric("dont flux quotidien", nombre((ARTICLES["origine"] == "flux").sum()))
