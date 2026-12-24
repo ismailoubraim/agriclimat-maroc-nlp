@@ -34,3 +34,7 @@ models/*
 .vscode/
 .idea/
 .DS_Store
+
+# --- Notes de travail : gardées en local, pas sur GitHub ---
+/CLAUDE.md
+/reports/journal.md

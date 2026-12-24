@@ -11,20 +11,19 @@ chiffrés et les thèmes. Le projet ne comporte ni chatbot ni RAG.
 
 ## Modules du pipeline
 
-| # | Module | Dossier | État |
-|---|--------|---------|------|
-| 0 | Constitution du corpus (RSS → texte complet → MongoDB) | `src/collect/` | ✅ fait |
-| 1 | Prétraitement (langue, nettoyage, segmentation, tokenisation, lemmatisation, mots vides, normalisation nombres/unités, statistiques) | `src/preprocessing/` | ✅ fait |
-| 2 | Classification de pertinence (TF-IDF + régression logistique, puis CamemBERT) | `src/classification/` | ✅ fait (CamemBERT v2 adopté) |
-| 3 | Classification du type d'événement | `src/classification/` | ✅ fait (CamemBERT adopté) |
-| 4 | Entités : LIEU, BARRAGE, ORGANISME, CULTURE, et `region_souss` | `src/ner/` | ✅ fait |
-| 5 | Faits chiffrés (sujet, indicateur, valeur, unité, date, lieu, phrase source) | `src/extraction/` | ✅ fait |
-| 6 | Thèmes (LDA et BERTopic) | `src/analysis/` | ✅ fait (BERTopic) |
-| – | Base MySQL des résultats | `sql/`, `src/pipeline/` | ✅ fait |
-| – | Tableau de bord Streamlit (livrable) | `dashboard/` | ✅ fait |
+| # | Module | Dossier |
+|---|--------|---------|
+| 0 | Constitution du corpus (RSS → texte complet → MongoDB) | `src/collect/` |
+| 1 | Prétraitement (langue, nettoyage, segmentation, tokenisation, lemmatisation, mots vides, normalisation nombres/unités, statistiques) | `src/preprocessing/` |
+| 2 | Classification de pertinence (TF-IDF + régression logistique, puis CamemBERT) | `src/classification/` |
+| 3 | Classification du type d'événement | `src/classification/` |
+| 4 | Entités : LIEU, BARRAGE, ORGANISME, CULTURE, et `region_souss` | `src/ner/` |
+| 5 | Faits chiffrés (sujet, indicateur, valeur, unité, date, lieu, phrase source) | `src/extraction/` |
+| 6 | Thèmes (LDA et BERTopic) | `src/analysis/` |
+| – | Base MySQL des résultats | `sql/`, `src/pipeline/` |
+| – | Tableau de bord Streamlit (livrable) | `dashboard/` |
 
-Le rapport du projet est dans [reports/rapport.md](reports/rapport.md), le
-détail des choix dans [reports/journal.md](reports/journal.md).
+Le rapport du projet est dans [reports/rapport.md](reports/rapport.md).
 
 **Stockage** : MongoDB (local) pour les articles, les textes nettoyés, les
 annotations et les prédictions ; MySQL (local) pour les résultats structurés
@@ -158,7 +157,7 @@ Une fois par jour, à 19 h, un **timer systemd utilisateur** lance
    transfert MySQL.
 
 Chaque étape d'analyse tourne même si la précédente a échoué ; un échec écrit
-une ligne « ÉCHEC » dans `cron.log` et ne bloque pas la collecte (D35, D42).
+une ligne « ÉCHEC » dans `cron.log` et ne bloque pas la collecte.
 Chaque étape ne traite que ce qui est nouveau : un article manqué est repris le
 lendemain. Grâce à `Persistent=true`, une exécution manquée parce que le PC
 était éteint est **rattrapée au démarrage suivant**.
@@ -275,10 +274,10 @@ MAP…), les adresses de sites et les formules de reprise (« rapporte le
 quotidien X », « selon X », « (avec MAP) », « Source : X », lignes de
 signature) sont retirés de `texte_propre`, donc aussi de `texte_normalise`.
 Sinon, un classifieur apprendrait à reconnaître le site plutôt que le sujet
-(fuite de source, D28). Les noms ambigus (Challenge, Le Matin, SNRT) ne sont
+(fuite de source). Les noms ambigus (Challenge, Le Matin, SNRT) ne sont
 retirés que dans une formule de reprise. Les titres sont nettoyés de la même
 façon, avec en plus les marqueurs de rubrique propres à chaque média, dans
-`titre_propre` (règles version 5, D31) ; le champ `titre` reste intact.
+`titre_propre` (règles version 5) ; le champ `titre` reste intact.
 
 Les règles de nettoyage propres à chaque média sont dans
 `src/preprocessing/nettoyage.py` (dictionnaire `REGLES_SOURCES`). Après une
@@ -313,10 +312,10 @@ python scripts/creer_test_naturel_2.py   # second test « flux réel » (--simul
 Les scripts refusent de refaire des splits existants. Les articles collectés
 ensuite n'ont pas de split. Les modèles sont aussi évalués sur la réunion
 `test_naturel` + `test_naturel_2` (`test_naturel_reunis` : 370 articles,
-30 pertinents), plus stable que chacun des deux (D32).
+30 pertinents), plus stable que chacun des deux.
 
 **Toujours évaluer séparément par type de source et par site**, en plus du
-score global (D25).
+score global.
 
 **Interface d'annotation** :
 
@@ -350,7 +349,7 @@ Il écrit un fichier JSON Lines par split dans `data/annotated/`
 exporté), `texte_propre`,
 `texte_normalise`, `etiquette`, `type_source` et `source`. `type_source` et
 `source` servent **uniquement** à l'évaluation par groupe, jamais de
-caractéristiques (D8). Ces fichiers ne sont pas versionnés : on les dépose
+caractéristiques. Ces fichiers ne sont pas versionnés : on les dépose
 sur Google Drive.
 
 **Baselines** (en local, à partir de `data/annotated/`) :
@@ -368,8 +367,8 @@ prédictions (probabilité par article) sont écrites dans `data/predictions/`.
 **CamemBERT** (sur Colab, GPU) :
 [notebooks/02_camembert_pertinence.ipynb](notebooks/02_camembert_pertinence.ipynb).
 `camembert-base`, entrée `titre_propre` + `texte_propre` (256 jetons), lr 2e-5,
-lots de 16, 10 époques au plus avec arrêt anticipé (patience 3). Version 2
-(D33) : époque et graine choisies sur la **perte de validation**, puis seuil
+lots de 16, 10 époques au plus avec arrêt anticipé (patience 3). Version 2 :
+époque et graine choisies sur la **perte de validation**, puis seuil
 choisi sur la validation à l'époque retenue (la version 1 choisissait
 l'époque au F1 de validation, sur 4 époques). 3 entraînements (graines 42, 43,
 44), scores en moyenne ± écart-type. Même évaluation que la baseline
@@ -405,11 +404,11 @@ modèle dans `models/camembert-pertinence-v2/` (copié depuis Drive, non
 versionné) et son seuil dans `parametres.json`, avec la même entrée que le
 notebook. Il faut `torch` (version CPU) et `transformers`, voir
 `requirements.txt`. Comptez environ 1 s par article. Après confirmation sur
-des articles nouveaux (D34), CamemBERT v2 est le modèle retenu ; la collecte
+des articles nouveaux, CamemBERT v2 est le modèle retenu ; la collecte
 quotidienne lance `python scripts/classer_flux.py --camembert-seul` (sans la
 baseline).
 
-**Vérification des positifs du flux** (D35) : les 85 articles du flux classés
+**Vérification des positifs du flux** : les 85 articles du flux classés
 pertinents ont été annotés (précision 0,82). Les faux positifs portent un
 champ `negatif_difficile` (modèle, probabilité, date), à utiliser comme
 exemples négatifs pour une future v3 ; ils n'ont pas de split.
