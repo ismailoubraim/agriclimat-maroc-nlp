@@ -10,7 +10,7 @@ Deux modèles :
    deux jeux de test ne servent qu'à la fin, une seule fois.
 
 Entrée : titre_propre normalisé + texte_normalise. type_source et source ne servent
-QU'À l'évaluation par groupe (D8, D25).
+QU'À l'évaluation par groupe.
 
 Sorties :
 - models/baseline_tfidf_lr.joblib : le modèle, le seuil et C ;
@@ -126,7 +126,7 @@ def main() -> None:
           f"Généré par `scripts/entrainer_baseline.py` le {date.today():%d/%m/%Y}, à partir de "
           "`data/annotated/`. Relancer le script réécrit ce fichier.", "",
           "- **Entrée** : `titre_propre` normalisé + `texte_normalise`. `type_source` et `source` "
-          "ne servent qu'à l'évaluation par groupe (D8, D25).",
+          "ne servent qu'à l'évaluation par groupe.",
           "- **Règle par mots-clés** : pertinent si le texte contient au moins un mot de "
           "`MOTS_THEME` (`src/classification/baseline.py`). Rien n'est appris.",
           "- **TF-IDF + régression logistique** : mots et paires de mots, "
@@ -158,7 +158,7 @@ def main() -> None:
         for nom, pred in (("mots-clés", pred_regle[s]), ("TF-IDF + LR", pred_lr[s])):
             r += [f"**{s} · {nom}**", ""] + tableau_matrice(scores(yv, pred)) + [""]
 
-    r += ["## 4. Scores par type de source et par site (D25)", ""]
+    r += ["## 4. Scores par type de source et par site", ""]
     for s in JEUX_EVALUES:
         for nom, pred in (("mots-clés", pred_regle[s]), ("TF-IDF + LR", pred_lr[s])):
             r += [f"**{s} · {nom}**", ""] + par_groupe(donnees[s], pred, "type_source") + [""]

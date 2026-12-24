@@ -3,9 +3,9 @@ Répartit les articles à annoter en jeux train / validation / test (module 2).
 
 Le résultat est écrit dans le champ "split" de chaque article (MongoDB).
 
-Règles (voir D18 dans reports/journal.md) :
+Règles :
 - seuls les articles gardés (statut "pretraite") sont concernés ;
-- test : ~120 articles rss tirés au hasard, JAMAIS d'archive (D15) : le test
+- test : ~120 articles rss tirés au hasard, JAMAIS d'archive : le test
   doit ressembler au flux réel que le modèle classera chaque jour ;
 - train + validation : tous les articles d'archive gardés + ~100 articles rss
   (différents de ceux du test), puis 80 % train / 20 % validation, en gardant
@@ -17,7 +17,7 @@ répartition et s'arrête (refaire les jeux après l'annotation fausserait
 l'évaluation). Les articles qui arrivent plus tard n'ont pas de split.
 
 Ces splits sont la version 1, gardée dans le champ "split_v1". Les splits
-utilisés aujourd'hui viennent de scripts/refaire_splits.py (D25).
+utilisés aujourd'hui viennent de scripts/refaire_splits.py.
 
 Usage :
     python scripts/creer_splits.py --simulation   # affiche la répartition, n'écrit rien

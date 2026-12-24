@@ -2,7 +2,7 @@
 
 Généré par `scripts/entrainer_baseline.py` le 22/12/2026, à partir de `data/annotated/`. Relancer le script réécrit ce fichier.
 
-- **Entrée** : `titre_propre` normalisé + `texte_normalise`. `type_source` et `source` ne servent qu'à l'évaluation par groupe (D8, D25).
+- **Entrée** : `titre_propre` normalisé + `texte_normalise`. `type_source` et `source` ne servent qu'à l'évaluation par groupe.
 - **Règle par mots-clés** : pertinent si le texte contient au moins un mot de `MOTS_THEME` (`src/classification/baseline.py`). Rien n'est appris.
 - **TF-IDF + régression logistique** : mots et paires de mots, `class_weight="balanced"`. C et le seuil sont choisis sur la validation seulement (meilleur F1 de la classe pertinente).
 
@@ -100,7 +100,7 @@ La validation ne compte que 69 articles : ce choix reste approximatif.
 | vrai pertinent | 35 | 4 |
 | vrai non pertinent | 4 | 22 |
 
-## 4. Scores par type de source et par site (D25)
+## 4. Scores par type de source et par site
 
 **test_naturel · mots-clés**
 

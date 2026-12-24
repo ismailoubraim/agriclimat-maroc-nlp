@@ -39,11 +39,11 @@ from src.preprocessing.nettoyage import (  # noqa: E402
     detecter_langue, est_tronque, nettoyer, nettoyer_titre, raison_exclusion)
 from src.preprocessing.normalisation import normaliser  # noqa: E402
 
-# Version des règles de prétraitement (historique dans reports/journal.md) :
+# Version des règles de prétraitement :
 #   1 : version initiale ; 2 : Médias24, coupe aussi à « Je m'abonne » / « À découvrir »
 #   3 : champ tronque (article coupé par un paywall)
-#   4 : retrait des noms de médias et des formules de reprise (fuite de source, D28)
-#   5 : champ titre_propre (titre sans marqueurs de rubrique ni noms de médias, D31)
+#   4 : retrait des noms de médias et des formules de reprise (fuite de source)
+#   5 : champ titre_propre (titre sans marqueurs de rubrique ni noms de médias)
 VERSION = 5
 
 CHAMPS = {"texte": 1, "texte_propre": 1, "source": 1, "url": 1, "titre": 1,

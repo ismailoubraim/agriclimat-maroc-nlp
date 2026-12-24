@@ -8,7 +8,7 @@ articles : il faut préparer le texte exactement de la même façon dans les
 deux cas.
 
 Entrée des modèles : titre normalisé + texte_normalise. JAMAIS type_source ni
-source (D8) : ces champs ne servent qu'à évaluer par groupe.
+source : ces champs ne servent qu'à évaluer par groupe.
 """
 
 # Mots du thème, sous forme de lemmes (texte_normalise est lemmatisé et en

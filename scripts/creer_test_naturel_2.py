@@ -1,6 +1,5 @@
 """
-Second jeu de test « flux réel » du module 2 : test_naturel_2 (D32 dans
-reports/journal.md).
+Second jeu de test « flux réel » du module 2 : test_naturel_2.
 
 Pourquoi : test_naturel ne compte que 120 articles, dont 9 pertinents. Un
 seul article bien ou mal classé y change le F1 de plusieurs points : on ne

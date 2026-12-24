@@ -9,9 +9,9 @@ calculés exactement de la même façon pour tous les modèles.
 Ce module ne dépend que de numpy et scikit-learn (pas de MongoDB, pas de
 spaCy) : il s'importe aussi sur Colab.
 
-Règle d'évaluation (D25) : toujours donner, en plus du score global, les
+Règle d'évaluation : toujours donner, en plus du score global, les
 scores par type_source et par site. type_source et source ne servent
-qu'à cela, jamais de caractéristiques (D8).
+qu'à cela, jamais de caractéristiques.
 """
 
 from collections import defaultdict
@@ -22,7 +22,7 @@ from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 # Seuils essayés sur la validation : 0,05, 0,10, ..., 0,95.
 SEUILS = [round(s, 2) for s in np.arange(0.05, 0.96, 0.05)]
 
-# Jeux de test (fichiers de data/annotated/, D25 et D32), et réunion des deux
+# Jeux de test (fichiers de data/annotated/), et réunion des deux
 # tests « flux réel » : 370 articles, dont 30 pertinents, au lieu de 120.
 TESTS = ("test_naturel", "test_naturel_2", "test_archive")
 REUNION = "test_naturel_reunis"

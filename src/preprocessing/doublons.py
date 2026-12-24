@@ -2,7 +2,7 @@
 Détection des doublons exacts et des quasi-doublons (mêmes dépêches reprises
 par plusieurs médias, souvent une dépêche MAP).
 
-Méthode (journal, D11) :
+Méthode :
 - On découpe chaque texte propre en "shingles" : toutes les suites de 5 mots
   consécutifs. Deux reprises d'une même dépêche partagent la plupart de leurs
   suites, même si un média ajoute une phrase ou change le titre.

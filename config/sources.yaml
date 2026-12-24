@@ -118,14 +118,14 @@ google_news:
     - primeurs Chtouka
 
 # -----------------------------------------------------------------------------
-# Archive (extension du module 0, journal D15-D16)
+# Archive (extension du module 0)
 # -----------------------------------------------------------------------------
 # Les URL des articles anciens viennent des PLANS DE SITE (sitemaps) des
 # médias, autorisés par leur robots.txt. Google News n'est PAS utilisé : son
 # robots.txt interdit ses flux aux robots.
 #  - archive ciblée   : URL dont le slug contient un des termes ci-dessous ;
 #  - archive aléatoire : URL sans terme, tirées au hasard dans les MÊMES sites
-#    et les MÊMES mois (1 pour 2 ciblées), contre le biais de date (D15).
+#    et les MÊMES mois (1 pour 2 ciblées), contre le biais de date.
 archive:
   date_debut: "2020-01-01"
   objectif_cible: 300

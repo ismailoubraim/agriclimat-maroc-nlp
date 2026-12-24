@@ -4,10 +4,10 @@ Interface d'annotation de la pertinence (module 2), avec Streamlit.
 Lancement :
     streamlit run scripts/annoter.py
 
-Principes (voir D20 dans reports/journal.md et docs/guide_annotation.md) :
+Principes (voir docs/guide_annotation.md) :
 - on annote les articles qui ont un champ "split" (voir scripts/creer_splits.py) ;
 - l'interface n'affiche JAMAIS la source, le type de source, l'URL ni la date :
-  l'annotateur juge le texte seul, sans indice sur l'origine de l'article (D15) ;
+  l'annotateur juge le texte seul, sans indice sur l'origine de l'article ;
   ces champs ne sont même pas lus depuis MongoDB pour l'affichage ;
 - ordre aléatoire mais fixe : chaque article reçoit un rang calculé à partir
   de son identifiant et d'une graine, donc l'ordre est le même à chaque

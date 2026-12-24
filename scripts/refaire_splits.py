@@ -1,6 +1,5 @@
 """
-Deuxième version des jeux du module 2, faite APRÈS l'annotation (voir D25
-dans reports/journal.md).
+Deuxième version des jeux du module 2, faite APRÈS l'annotation.
 
 Pourquoi : avec les splits de creer_splits.py (version 1), le test ne
 contient que des rss, donc seulement 9 pertinents, et la validation n'a aucun

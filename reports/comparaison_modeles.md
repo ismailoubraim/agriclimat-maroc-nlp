@@ -28,7 +28,7 @@ Généré le 22/12/2026 par `scripts/comparer_modeles.py`. Seuils de décision c
 | test_archive | CamemBERT v2 (moyenne ± écart-type) | 0.92 ± 0.02 | 0.91 ± 0.08 | 0.92 ± 0.04 |
 | test_archive | CamemBERT v2 (graine 43) | 0.93 | 1.00 | 0.96 |
 
-## 2. Par type de source et par site (D25)
+## 2. Par type de source et par site
 
 CamemBERT : meilleure graine de chaque version.
 

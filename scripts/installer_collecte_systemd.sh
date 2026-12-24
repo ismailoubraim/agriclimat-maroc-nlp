@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installe la chaîne quotidienne (scripts/chaine_quotidienne.sh : collecte,
 # prétraitement, analyse, transfert MySQL) sous forme de timer systemd
-# UTILISATEUR, à la place de la tâche cron (D29, D35 et D42 du journal).
+# UTILISATEUR, à la place de la tâche cron.
 #
 # Pourquoi : cron ne rattrape pas une exécution manquée quand l'ordinateur
 # est éteint. Avec Persistent=true, systemd lance la collecte manquée dès le
@@ -41,7 +41,7 @@ Wants=network-online.target
 Type=oneshot
 WorkingDirectory=$PROJET
 # Toutes les étapes (collecte, prétraitement, modules 2 à 6, MySQL) sont dans
-# ce script : un échec de l'analyse ne bloque pas la collecte (D35, D42).
+# ce script : un échec de l'analyse ne bloque pas la collecte.
 ExecStart=/bin/bash scripts/chaine_quotidienne.sh
 EOF
 

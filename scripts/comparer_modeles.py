@@ -20,7 +20,7 @@ Sortie : reports/comparaison_modeles.md
 1. tableau des scores : baseline, et pour chaque version de CamemBERT la
    moyenne ± écart-type sur les graines et la meilleure graine (choisie sur la
    validation) ;
-2. scores par type de source et par site (D25) ;
+2. scores par type de source et par site ;
 3. articles où la baseline et la dernière version de CamemBERT divergent, et
    lequel a raison.
 
@@ -163,7 +163,7 @@ def main():
             r.append(f"| {s} | {nom} (graine {best}) | "
                      + " | ".join(f"{sc[best][k]:.2f}" for k in METRIQUES) + " |")
 
-    r += ["", "## 2. Par type de source et par site (D25)", "",
+    r += ["", "## 2. Par type de source et par site", "",
           "CamemBERT : meilleure graine de chaque version.", ""]
     for s in JEUX_EVALUES:
         r += [f"### {s}", ""]

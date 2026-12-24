@@ -11,10 +11,10 @@ type_source, source.
 
 Le titre exporté est titre_propre (module 1, version 5) : le titre sans
 marqueurs de rubrique (« Revue du web. », « [Tribune] », « (VIDEO) »...) ni
-noms de médias (D31). Le titre brut n'est pas exporté, pour qu'aucun modèle
+noms de médias. Le titre brut n'est pas exporté, pour qu'aucun modèle
 ne puisse l'utiliser par erreur.
 
-ATTENTION (D8, D15) : type_source et source sont exportés UNIQUEMENT pour
+ATTENTION : type_source et source sont exportés UNIQUEMENT pour
 l'évaluation par groupe (scores par type de source et par site). Ils ne
 doivent JAMAIS servir de caractéristiques au modèle : un classifieur
 apprendrait alors la provenance au lieu du sujet. Les caractéristiques

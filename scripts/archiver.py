@@ -1,5 +1,5 @@
 """
-Archive ciblée et aléatoire (extension du module 0, journal D15-D16).
+Archive ciblée et aléatoire (extension du module 0).
 
 Deux temps, pour pouvoir vérifier avant de collecter :
 
@@ -116,7 +116,7 @@ def collecte(tel: Telechargeur) -> None:
             type_source=s["type_source"],
             texte=res["texte"],
             date_publication=_date_depuis_page(res["date"]),
-            # ATTENTION (D15) : requete ne doit jamais servir de feature.
+            # ATTENTION : requete ne doit jamais servir de feature.
             requete=s["terme"],
             erreur_extraction=res["erreur"],
         )

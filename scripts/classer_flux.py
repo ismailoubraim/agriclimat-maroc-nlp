@@ -1,6 +1,6 @@
 """
 Classement du flux (module 2) : chaque nouvel article gardé reçoit la
-prédiction de pertinence de CamemBERT v2 (modèle adopté, D34) et, sauf avec
+prédiction de pertinence de CamemBERT v2 (modèle adopté) et, sauf avec
 --camembert-seul, celle de la baseline.
 
 Articles traités : statut "pretraite", sans split (donc hors jeux
@@ -15,7 +15,7 @@ Modèles :
 - CamemBERT v2 (models/camembert-pertinence-v2/), sur CPU, entrée
   titre_propre + texte_propre coupée à longueur_max jetons, comme dans le
   notebook ; seuil lu dans parametres.json.
-type_source, source, requete et la date ne sont jamais donnés aux modèles (D8).
+type_source, source, requete et la date ne sont jamais donnés aux modèles.
 
 Champ écrit (le champ "annotation" n'est jamais touché) :
     prediction: {

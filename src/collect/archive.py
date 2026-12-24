@@ -1,5 +1,5 @@
 """
-Archive (extension du module 0, journal D15-D16) : articles anciens retrouvés
+Archive (extension du module 0) : articles anciens retrouvés
 dans les PLANS DE SITE (sitemaps) des médias.
 
 Un plan de site est un fichier XML, publié par le site pour les moteurs de

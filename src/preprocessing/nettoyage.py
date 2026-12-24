@@ -16,7 +16,7 @@ from langdetect import DetectorFactory, LangDetectException, detect
 
 from src.collect.fetch import diagnostic_echec
 
-# Seuil validé (journal, D11) : en dessous, l'article est écarté.
+# Seuil validé : en dessous, l'article est écarté.
 LONGUEUR_MIN = 150
 
 # langdetect est aléatoire par défaut : une graine fixe rend le résultat
@@ -64,7 +64,7 @@ REGLES_SOURCES = {
 }
 
 
-# --- 4. Noms de médias et formules de reprise (fuite de source, D28) -------
+# --- 4. Noms de médias et formules de reprise (fuite de source) -------
 # Un nom de média (« consultée par TelQuel », « rapporte le quotidien
 # Assabah ») ou une formule propre à un site signe la provenance : le
 # classifieur apprendrait le site au lieu du sujet. On les retire du texte
@@ -162,7 +162,7 @@ def retirer_mentions_source(ligne: str) -> str:
     return ligne
 
 
-# --- 5. Titres : marqueurs de rubrique (fuite de source, D31) --------------
+# --- 5. Titres : marqueurs de rubrique (fuite de source) --------------
 # Chaque média a ses propres étiquettes de rubrique dans les titres (Le360 :
 # « Revue du web. », « Interview360. » ; TelQuel : « [Tribune] » ; LesEco :
 # « (VIDEO) », « (Edito) » ; MAP : « (Bulletin d'alerte) »...). Elles disent
@@ -205,7 +205,7 @@ def nettoyer_titre(titre: str) -> str:
 # --- 6. Articles tronqués par un paywall ------------------------------------
 # Lignes qui signalent que la suite de l'article est réservée aux abonnés
 # (on n'a alors que le début, souvent le chapeau). L'article est GARDÉ, mais
-# marqué tronque=True (journal, D14). Compléter la liste si besoin.
+# marqué tronque=True. Compléter la liste si besoin.
 MARQUEURS_TRONCATURE = {
     "je m'abonne",  # Médias24
 }
